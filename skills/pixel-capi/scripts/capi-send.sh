@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# capi-send.sh -- Send a real CAPI event with hashed user_data
+# capi-send.sh -- Send one Conversions API event with hashed user_data
 #
 # Usage:
 #   capi-send.sh <pixel_id> <event_name> [options]
+#
+# Safe by default: without --test-code the event would land in your LIVE pixel
+# data and skew optimization and reporting. That needs BOTH --production and
+# --yes. Use --dry-run to print the payload without sending.
 #
 # Options:
 #   --email "user@example.com"
@@ -17,60 +21,30 @@
 #   --value 109.97
 #   --currency USD
 #   --url "https://site.com/thank-you"
-#   --event-id "unique_dedup_id"    (auto-generated UUID if omitted)
+#   --event-id "unique_dedup_id"    (generated if omitted)
 #   --ip "203.0.113.1"
 #   --ua "Mozilla/5.0..."
 #   --fbp "fb.1.1234567890.987654321"
 #   --fbc "fb.1.1234567890.IwAR..."
-#   --test-code "TEST12345"         (if set, event goes to Test Events only)
+#   --test-code "TEST12345"         (event goes to Test Events only)
 #   --content-ids "SKU1,SKU2"
 #   --num-items 1
-#   --dry-run                       (print payload without sending)
+#   --dry-run                       (print payload, send nothing)
+#   --production --yes              (required to send WITHOUT --test-code)
 #
-# Requires: META_TOKEN env var, or ACCESS_TOKEN as fallback
+# Requires: META_TOKEN or ACCESS_TOKEN (not needed for --dry-run)
 
 set -euo pipefail
 
-API_BASE="https://graph.facebook.com/v19.0"
+# shellcheck source=_common.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_common.sh"
 
-get_token() {
-  if [[ -n "${META_TOKEN:-}" ]]; then
-    echo "$META_TOKEN"
-    return
-  fi
-  if [[ -n "${ACCESS_TOKEN:-}" ]]; then
-    echo "$ACCESS_TOKEN"
-    return
-  fi
-  echo "ERROR: META_TOKEN or ACCESS_TOKEN not set" >&2
-  echo "Set it: export META_TOKEN=your_token  # or ACCESS_TOKEN=your_token" >&2
-  exit 1
-}
-
-hash_value() {
-  local val="$1"
-  # Lowercase, trim whitespace, then SHA-256
-  echo -n "$(echo "$val" | tr '[:upper:]' '[:lower:]' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')" | \
-    sha256sum | cut -d' ' -f1
-}
-
-hash_phone() {
-  local val="$1"
-  # Remove non-digits, then hash
-  local digits
-  digits=$(echo "$val" | tr -dc '0-9')
-  echo -n "$digits" | sha256sum | cut -d' ' -f1
-}
-
-gen_event_id() {
-  # Generate unique event ID
-  echo "evt_$(date +%s)_$(cat /dev/urandom | tr -dc 'a-z0-9' | head -c 10 2>/dev/null || date +%N | tail -c 10)"
-}
-
-# ---- Args ----
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+  sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'
+  exit 0
+fi
 if [[ $# -lt 2 ]]; then
-  echo "Usage: capi-send.sh <pixel_id> <event_name> [options]" >&2
-  echo "Run capi-send.sh --help for full options" >&2
+  echo "Usage: capi-send.sh <pixel_id> <event_name> [options]  (--help for all options)" >&2
   exit 1
 fi
 
@@ -78,15 +52,12 @@ PIXEL_ID="$1"
 EVENT_NAME="$2"
 shift 2
 
-TOKEN=$(get_token)
-
-# Defaults
 EMAIL="" PHONE="" FIRST_NAME="" LAST_NAME=""
 CITY="" STATE="" ZIP="" COUNTRY="" EXTERNAL_ID=""
 VALUE="" CURRENCY="USD" URL="" EVENT_ID=""
 IP="" UA="" FBP="" FBC=""
 TEST_CODE="" CONTENT_IDS="" NUM_ITEMS=""
-DRY_RUN=false
+DRY_RUN=false PRODUCTION=false YES=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -111,190 +82,113 @@ while [[ $# -gt 0 ]]; do
     --content-ids)  CONTENT_IDS="$2"; shift 2 ;;
     --num-items)    NUM_ITEMS="$2"; shift 2 ;;
     --dry-run)      DRY_RUN=true; shift ;;
-    --help)
-      grep '^#' "$0" | head -40 | sed 's/^# \?//'
-      exit 0
-      ;;
+    --production)   PRODUCTION=true; shift ;;
+    --yes)          YES=true; shift ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done
 
-# Generate event ID if not provided
-[[ -z "$EVENT_ID" ]] && EVENT_ID=$(gen_event_id)
+# ---- Production gate (before any network call) ----
+if [[ "$DRY_RUN" != true && -z "$TEST_CODE" ]]; then
+  if [[ "$PRODUCTION" != true || "$YES" != true ]]; then
+    echo "REFUSED: no --test-code given, so this event would go to the LIVE pixel and count as a real conversion." >&2
+    echo "  Use --test-code <code> (Events Manager > Test Events), or --dry-run to preview." >&2
+    echo "  To really send a production event, pass both --production and --yes." >&2
+    exit 2
+  fi
+fi
 
+[[ -z "$EVENT_ID" ]] && EVENT_ID="$(gen_event_id)"
 NOW=$(date +%s)
 
-echo ""
-echo "========================================"
-echo "CAPI EVENT SEND"
-echo "Pixel: $PIXEL_ID"
-echo "Event: $EVENT_NAME"
-echo "Event ID: $EVENT_ID"
-[[ -n "$TEST_CODE" ]] && echo "Mode: TEST ONLY (events_manager test events)"
-echo "========================================"
-
-# ---- Build user_data ----
-echo ""
-echo "Hashing user data..."
-
 USER_DATA="{}"
+add_hashed() {
+  local key="$1" raw="$2"
+  [[ -z "$raw" ]] && return 0
+  USER_DATA="$(jq --arg k "$key" --arg v "$(hash_field "$key" "$raw")" '. + {($k): $v}' <<<"$USER_DATA")"
+  echo "  $key: hashed"
+}
+add_plain() {
+  local key="$1" raw="$2"
+  [[ -z "$raw" ]] && return 0
+  USER_DATA="$(jq --arg k "$key" --arg v "$raw" '. + {($k): $v}' <<<"$USER_DATA")"
+  echo "  $key: set"
+}
 
-# Hash PII fields
-if [[ -n "$EMAIL" ]]; then
-  HASH=$(hash_value "$EMAIL")
-  USER_DATA=$(echo "$USER_DATA" | jq --arg v "$HASH" '. + {em: $v}')
-  echo "  Email: hashed"
-fi
+echo ""
+echo "========================================"
+echo "CAPI EVENT"
+echo "Pixel: $PIXEL_ID | Event: $EVENT_NAME | Event ID: $EVENT_ID"
+if [[ -n "$TEST_CODE" ]]; then echo "Mode: TEST ONLY (test_event_code $TEST_CODE)"; elif [[ "$DRY_RUN" == true ]]; then echo "Mode: DRY RUN"; else echo "Mode: PRODUCTION"; fi
+echo "========================================"
+echo ""
+echo "User data:"
+add_hashed em "$EMAIL"
+add_hashed ph "$PHONE"
+add_hashed fn "$FIRST_NAME"
+add_hashed ln "$LAST_NAME"
+add_hashed ct "$CITY"
+add_hashed st "$STATE"
+add_hashed zp "$ZIP"
+add_hashed country "$COUNTRY"
+add_hashed external_id "$EXTERNAL_ID"
+add_plain client_ip_address "$IP"
+add_plain client_user_agent "$UA"
+add_plain fbp "$FBP"
+add_plain fbc "$FBC"
 
-if [[ -n "$PHONE" ]]; then
-  HASH=$(hash_phone "$PHONE")
-  USER_DATA=$(echo "$USER_DATA" | jq --arg v "$HASH" '. + {ph: $v}')
-  echo "  Phone: hashed"
-fi
-
-if [[ -n "$FIRST_NAME" ]]; then
-  HASH=$(hash_value "$FIRST_NAME")
-  USER_DATA=$(echo "$USER_DATA" | jq --arg v "$HASH" '. + {fn: $v}')
-  echo "  First name: hashed"
-fi
-
-if [[ -n "$LAST_NAME" ]]; then
-  HASH=$(hash_value "$LAST_NAME")
-  USER_DATA=$(echo "$USER_DATA" | jq --arg v "$HASH" '. + {ln: $v}')
-  echo "  Last name: hashed"
-fi
-
-if [[ -n "$CITY" ]]; then
-  HASH=$(hash_value "$CITY")
-  USER_DATA=$(echo "$USER_DATA" | jq --arg v "$HASH" '. + {ct: $v}')
-  echo "  City: hashed"
-fi
-
-if [[ -n "$STATE" ]]; then
-  HASH=$(hash_value "$STATE")
-  USER_DATA=$(echo "$USER_DATA" | jq --arg v "$HASH" '. + {st: $v}')
-  echo "  State: hashed"
-fi
-
-if [[ -n "$ZIP" ]]; then
-  # ZIP: digits only
-  ZIP_DIGITS=$(echo "$ZIP" | tr -dc '0-9')
-  HASH=$(echo -n "$ZIP_DIGITS" | sha256sum | cut -d' ' -f1)
-  USER_DATA=$(echo "$USER_DATA" | jq --arg v "$HASH" '. + {zp: $v}')
-  echo "  ZIP: hashed"
-fi
-
-if [[ -n "$COUNTRY" ]]; then
-  HASH=$(hash_value "$COUNTRY")
-  USER_DATA=$(echo "$USER_DATA" | jq --arg v "$HASH" '. + {country: $v}')
-  echo "  Country: hashed"
-fi
-
-if [[ -n "$EXTERNAL_ID" ]]; then
-  HASH=$(hash_value "$EXTERNAL_ID")
-  USER_DATA=$(echo "$USER_DATA" | jq --arg v "$HASH" '. + {external_id: $v}')
-  echo "  External ID: hashed"
-fi
-
-# Non-hashed fields
-if [[ -n "$IP" ]]; then
-  USER_DATA=$(echo "$USER_DATA" | jq --arg v "$IP" '. + {client_ip_address: $v}')
-  echo "  IP: $IP"
-fi
-
-if [[ -n "$UA" ]]; then
-  USER_DATA=$(echo "$USER_DATA" | jq --arg v "$UA" '. + {client_user_agent: $v}')
-  echo "  User agent: set"
-fi
-
-if [[ -n "$FBP" ]]; then
-  USER_DATA=$(echo "$USER_DATA" | jq --arg v "$FBP" '. + {fbp: $v}')
-  echo "  FBP: $FBP"
-fi
-
-if [[ -n "$FBC" ]]; then
-  USER_DATA=$(echo "$USER_DATA" | jq --arg v "$FBC" '. + {fbc: $v}')
-  echo "  FBC: $FBC"
-fi
-
-# ---- Build event ----
-EVENT=$(jq -n \
-  --arg name "$EVENT_NAME" \
-  --arg time "$NOW" \
-  --arg id "$EVENT_ID" \
-  --arg url "${URL:-}" \
+EVENT=$(jq -n --arg name "$EVENT_NAME" --argjson time "$NOW" --arg id "$EVENT_ID" --arg url "$URL" \
   --argjson user_data "$USER_DATA" \
-  '{
-    event_name: $name,
-    event_time: ($time | tonumber),
-    event_id: $id,
-    action_source: "website",
-    user_data: $user_data
-  } + (if $url != "" then {event_source_url: $url} else {} end)')
+  '{event_name: $name, event_time: $time, event_id: $id, action_source: "website", user_data: $user_data}
+   + (if $url != "" then {event_source_url: $url} else {} end)')
 
-# Add custom_data if value or content IDs provided
 if [[ -n "$VALUE" || -n "$CONTENT_IDS" ]]; then
-  CUSTOM_DATA="{}"
-
-  [[ -n "$CURRENCY" ]] && CUSTOM_DATA=$(echo "$CUSTOM_DATA" | jq --arg v "$CURRENCY" '. + {currency: $v}')
-  [[ -n "$VALUE" ]]    && CUSTOM_DATA=$(echo "$CUSTOM_DATA" | jq --arg v "$VALUE" '. + {value: ($v | tonumber)}')
-  [[ -n "$NUM_ITEMS" ]] && CUSTOM_DATA=$(echo "$CUSTOM_DATA" | jq --arg v "$NUM_ITEMS" '. + {num_items: ($v | tonumber)}')
-
-  if [[ -n "$CONTENT_IDS" ]]; then
-    # Build contents array from comma-separated IDs
-    CONTENTS=$(echo "$CONTENT_IDS" | tr ',' '\n' | jq -R '{id: ., quantity: 1}' | jq -s '.')
-    CUSTOM_DATA=$(echo "$CUSTOM_DATA" | jq --argjson c "$CONTENTS" '. + {contents: $c}')
-  fi
-
-  EVENT=$(echo "$EVENT" | jq --argjson cd "$CUSTOM_DATA" '. + {custom_data: $cd}')
+  CUSTOM_DATA=$(jq -n --arg cur "$CURRENCY" --arg v "$VALUE" --arg n "$NUM_ITEMS" --arg ids "$CONTENT_IDS" '
+    {currency: $cur}
+    + (if $v != "" then {value: ($v | tonumber)} else {} end)
+    + (if $n != "" then {num_items: ($n | tonumber)} else {} end)
+    + (if $ids != "" then {contents: ($ids | split(",") | map({id: ., quantity: 1}))} else {} end)')
+  EVENT=$(jq --argjson cd "$CUSTOM_DATA" '. + {custom_data: $cd}' <<<"$EVENT")
 fi
 
-# ---- Build payload ----
-PAYLOAD=$(jq -n --argjson event "$EVENT" '{data: [$event]}')
-
-if [[ -n "$TEST_CODE" ]]; then
-  PAYLOAD=$(echo "$PAYLOAD" | jq --arg tc "$TEST_CODE" '. + {test_event_code: $tc}')
-fi
+DATA=$(jq -c -n --argjson e "$EVENT" '[$e]')
 
 echo ""
 echo "-- PAYLOAD --"
-echo "$PAYLOAD" | jq .
+jq -n --argjson d "$DATA" --arg tc "$TEST_CODE" '{data: $d} + (if $tc != "" then {test_event_code: $tc} else {} end)'
 
 if [[ "$DRY_RUN" == true ]]; then
   echo ""
-  echo "[DRY RUN] Not sending. Remove --dry-run to send."
+  echo "[DRY RUN] Not sending."
   exit 0
 fi
 
-# ---- Send ----
+require_token
+
+if [[ -z "$TEST_CODE" ]]; then
+  PIXEL_NAME="$(graph_get "$PIXEL_ID" "fields=name" | jq -r '.name // "unknown"')" || exit 3
+  echo ""
+  echo "WARNING: sending a PRODUCTION event to pixel '$PIXEL_NAME' ($PIXEL_ID):"
+  echo "  event $EVENT_NAME, value ${VALUE:-none} ${CURRENCY}. It will count as a real conversion."
+fi
+
 echo ""
 echo "Sending..."
+POST_ARGS=("data=$DATA")
+[[ -n "$TEST_CODE" ]] && POST_ARGS+=("test_event_code=$TEST_CODE")
+RESPONSE="$(graph_post "$PIXEL_ID/events" "${POST_ARGS[@]}")" || { echo "FAILED -- see the Graph error above"; exit 3; }
 
-RESPONSE=$(curl -sf -X POST \
-  "${API_BASE}/${PIXEL_ID}/events?access_token=${TOKEN}" \
-  -H "Content-Type: application/json" \
-  -d "$PAYLOAD" 2>&1 || echo '{"error":{"message":"curl failed"}}')
-
-echo ""
-echo "-- RESPONSE --"
-echo "$RESPONSE" | jq . 2>/dev/null || echo "$RESPONSE"
-
-EVENTS_RECEIVED=$(echo "$RESPONSE" | jq -r '.events_received // 0' 2>/dev/null || echo 0)
-ERROR_MSG=$(echo "$RESPONSE" | jq -r '.error.message // empty' 2>/dev/null || true)
-
+EVENTS_RECEIVED=$(jq -r '.events_received // 0' <<<"$RESPONSE")
 echo ""
 echo "========================================"
 if [[ "$EVENTS_RECEIVED" -gt 0 ]]; then
-  echo "SUCCESS -- events_received: $EVENTS_RECEIVED"
+  echo "SUCCESS -- events_received: $EVENTS_RECEIVED (fbtrace_id $(jq -r '.fbtrace_id // "n/a"' <<<"$RESPONSE"))"
   echo "Event ID: $EVENT_ID"
   if [[ -n "$TEST_CODE" ]]; then
-    echo ""
-    echo "Check test events in Events Manager > Data Sources > [Pixel] > Test Events"
-    echo "Test code: $TEST_CODE"
+    echo "Check Events Manager > Data Sources > [Pixel] > Test Events (code $TEST_CODE)"
   fi
-elif [[ -n "$ERROR_MSG" ]]; then
-  echo "FAILED -- $ERROR_MSG"
 else
-  echo "UNKNOWN -- check response above"
+  echo "UNKNOWN -- Graph accepted the call but reported 0 events received"
+  jq -r '.messages[]? // empty' <<<"$RESPONSE" | mk_redact
 fi
 echo "========================================"
