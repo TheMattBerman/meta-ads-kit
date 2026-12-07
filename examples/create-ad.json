@@ -1,12 +1,13 @@
 {
   "name": "Example PAUSED Ad",
-  "adset_id": "ADSET_ID",
+  "adset_id": "120000000000001",
   "creative": {
     "name": "Example Creative",
-    "page_id": "PAGE_ID",
-    "image": "./examples/example-image.png",
+    "page_id": "100000000000001",
+    "image": "./example-image.png",
     "headline": "Example headline",
-    "body": "Example body copy for dry-run validation only.",
+    "body": "Example body copy for proposal validation only.",
+    "link_url": "https://example.com/landing-page",
     "cta": "LEARN_MORE"
   },
   "status": "PAUSED"
