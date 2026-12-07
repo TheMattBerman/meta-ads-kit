@@ -1,0 +1,20 @@
+{
+  "data": [
+    {
+      "id": "1201001",
+      "name": "Prospecting - Broad",
+      "status": "ACTIVE",
+      "effective_status": "ACTIVE",
+      "daily_budget": "15000",
+      "objective": "OUTCOME_SALES"
+    },
+    {
+      "id": "1201002",
+      "name": "Retargeting - 30d",
+      "status": "ACTIVE",
+      "effective_status": "ACTIVE",
+      "daily_budget": "8000",
+      "objective": "OUTCOME_SALES"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+Budget Recommendations: last_7d
+======================
+Ranked by: roas
+Increase budget candidate:
+- Retargeting - 30d (1201002): CTR 2.37%, CPC $0.50, conv 31, CPA $16.77, ROAS 4.10
+
+Decrease budget candidate:
+- Prospecting - Broad (1201001): CTR 1.43%, CPC $0.52, conv 39, CPA $28.73, ROAS 2.40
+
+Recommendations only; nothing was changed. To change a budget, propose it and get an explicit yes:
+  run.sh propose set-daily-budget --campaign-id <id> --daily-budget <amount>

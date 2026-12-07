@@ -1,0 +1,169 @@
+{
+  "data": [
+    {
+      "ad_id": "3303001",
+      "ad_name": "Video Hook - Founder Story",
+      "campaign_name": "Prospecting - Broad",
+      "spend": "330.22",
+      "impressions": "41000",
+      "clicks": "760",
+      "ctr": "1.853659",
+      "cpc": "0.434500",
+      "frequency": "2.70312",
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "1"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "22"
+        }
+      ],
+      "cost_per_action_type": [
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "15.01"
+        }
+      ],
+      "purchase_roas": [
+        {
+          "action_type": "omni_purchase",
+          "value": "3.9"
+        }
+      ]
+    },
+    {
+      "ad_id": "3303002",
+      "ad_name": "Static - Offer Stack",
+      "campaign_name": "Prospecting - Broad",
+      "spend": "289.1",
+      "impressions": "37200",
+      "clicks": "402",
+      "ctr": "1.080645",
+      "cpc": "0.719154",
+      "frequency": "3.104",
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "1"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "9"
+        }
+      ],
+      "cost_per_action_type": [
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "32.122222"
+        }
+      ],
+      "purchase_roas": [
+        {
+          "action_type": "omni_purchase",
+          "value": "1.8"
+        }
+      ]
+    },
+    {
+      "ad_id": "3303003",
+      "ad_name": "Carousel - Pain Points",
+      "campaign_name": "Prospecting - Broad",
+      "spend": "501.08",
+      "impressions": "62400",
+      "clicks": "525",
+      "ctr": "0.841346",
+      "cpc": "0.954438",
+      "frequency": "3.901221",
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "1"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "8"
+        }
+      ],
+      "cost_per_action_type": [
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "62.635"
+        }
+      ],
+      "purchase_roas": [
+        {
+          "action_type": "omni_purchase",
+          "value": "0.9"
+        }
+      ]
+    },
+    {
+      "ad_id": "3303004",
+      "ad_name": "UGC Retargeting - Testimonial",
+      "campaign_name": "Retargeting - 30d",
+      "spend": "301.2",
+      "impressions": "18110",
+      "clicks": "540",
+      "ctr": "2.981778",
+      "cpc": "0.557778",
+      "frequency": "2.201991",
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "1"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "21"
+        }
+      ],
+      "cost_per_action_type": [
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "14.342857"
+        }
+      ],
+      "purchase_roas": [
+        {
+          "action_type": "omni_purchase",
+          "value": "4.6"
+        }
+      ]
+    },
+    {
+      "ad_id": "3303005",
+      "ad_name": "Discount Reminder",
+      "campaign_name": "Retargeting - 30d",
+      "spend": "218.65",
+      "impressions": "26010",
+      "clicks": "362",
+      "ctr": "1.391772",
+      "cpc": "0.604006",
+      "frequency": "4.099812",
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "1"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "10"
+        }
+      ],
+      "cost_per_action_type": [
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "21.865"
+        }
+      ],
+      "purchase_roas": [
+        {
+          "action_type": "omni_purchase",
+          "value": "3.4"
+        }
+      ]
+    }
+  ]
+}

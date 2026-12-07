@@ -1,0 +1,18 @@
+{
+  "id": "555000111",
+  "name": "Eval Pixel",
+  "automatic_matching_fields": [
+    "em",
+    "ph",
+    "fn",
+    "ln",
+    "ct",
+    "st",
+    "zp",
+    "country",
+    "external_id"
+  ],
+  "first_party_cookie_status": "FIRST_PARTY_COOKIE_ENABLED",
+  "data_use_setting": "ADVERTISING_AND_ANALYTICS",
+  "last_fired_time": "2026-12-07T11:58:00+0000"
+}

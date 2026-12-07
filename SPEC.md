@@ -1,246 +1,90 @@
-# Meta Ads Copilot — Full Spec
+# Meta Ads Kit: System Spec
 
-**Created:** Feb 23, 2026
-**Updated:** Apr 30, 2026
-**Status:** local official-CLI adapter in progress
+**Created:** 2026-02-23
+**Updated:** 2026-12-07 (v2.0.0)
 **Owner:** @themattberman
-
----
 
 ## Overview
 
-An OpenClaw-powered Meta Ads manager that replaces daily Ads Manager sessions with AI-generated briefings and recommendations.
+An agent skill (SKILL.md) that replaces daily Ads Manager sessions with a briefing (the 5 daily questions) and turns findings into changes the user explicitly approves.
 
-**The Promise:**
-Configure official Meta Ads CLI access → run daily briefings with bleeders, winners, pacing, and fatigue alerts → review dry-run recommendations → approve any spend-impacting action explicitly.
+Target users: founders running their own Meta ads, small teams without a media buyer, agency operators with several accounts.
 
-**Target Users:**
-- Founders running their own Meta ads
-- Small marketing teams without a dedicated media buyer
-- Agency operators managing multiple accounts
-- Anyone tired of clicking through Ads Manager
-
----
-
-## System Architecture
+## Architecture
 
 ```text
-OpenClaw skills
-   ↓
-run.sh
-   ↓
-scripts/meta-kit.sh              # local dispatcher/report layer
-   ↓
-scripts/lib/config.sh            # env loading and account selection
-scripts/lib/meta-cli.sh          # official CLI wrapper + snapshots
-scripts/lib/safety.sh            # approval, dry-run, PAUSED-only guards
-scripts/lib/mock.sh              # fixture-backed mock mode
-   ↓
-Official Meta Ads CLI (`meta`, package `meta-ads`)
-   ↓
-Meta Marketing API
+Agent (Claude Code, Codex, any SKILL.md agent)
+   │  reads SKILL.md → skills/<name>/SKILL.md
+   ▼
+"$KIT/run.sh" <command>
+   ▼
+scripts/meta-kit.sh            global options, commands, report rendering (jq)
+   ├─ scripts/lib/config.sh    env + config resolution, modes, thresholds, currency, time
+   ├─ scripts/lib/live-adapter.sh  Graph reads → meta-ads-kit/insights@2
+   │     └─ scripts/lib/graph.sh   mk_graph_request: header auth, pagination cap, error mapping
+   ├─ scripts/lib/meta-cli.sh  mock fixtures, snapshots, doctor, meta CLI resolution
+   ├─ scripts/lib/analysis.jq  bleeders, winners, fatigue, efficiency, pacing, refresh_needed
+   └─ scripts/lib/safety.sh    propose / apply / audit (the only mutation path)
+          └─ official Meta Ads CLI (`meta`, meta-ads 1.3.1) executes approved changes
+scripts/stealads-handoff.sh    local handoff file for the StealAds skill (no network of its own)
+skills/pixel-capi/scripts/     pixel + CAPI tools on the same config and Graph seam
 ```
 
-The adapter layer keeps OpenClaw skills stable while Meta's CLI syntax stays centralized in one mapping file.
-
----
-
-## Official Meta Ads CLI baseline
-
-Official docs path:
-`https://developers.facebook.com/documentation/ads-commerce/ads-ai-connectors/ads-cli/ads-cli-overview`
-
-Key facts:
-- Package: `meta-ads` on PyPI
-- Binary: `meta`
-- Python: 3.12+
-- Auth: Meta admin system user access token
-- Official env vars: `ACCESS_TOKEN`, `AD_ACCOUNT_ID`, optional `BUSINESS_ID`
-- Command pattern: `meta ads <resource> <action> [options]`
-- Global flags go before `ads`, e.g. `meta --output json --no-input ads campaign list`
-- Resource names are singular: `campaign`, `adset`, `ad`, `creative`, `adaccount`, `page`, `insights`, `dataset`, `catalog`, `product-feed`, `product-item`, `product-set`
-
----
-
-## Skills
-
-### Skill 1: `meta-ads`
-**Purpose:** Daily reporting and ad-management recommendations.
-
-Reports:
-- Daily check / 5 Daily Questions
-- Account overview
-- Campaign listing
-- Winners
-- Bleeders
-- Fatigue check
-- Efficiency and pacing reads
-
-### Skill 2: `ad-creative-monitor`
-**Purpose:** Track creative health over time.
-
-Capabilities:
-- CTR trend monitoring
-- Frequency creep detection
-- CPC inflation alerts
-- Creative rotation recommendations
-
-### Skill 3: `budget-optimizer`
-**Purpose:** Spend efficiency analysis.
-
-Capabilities:
-- Campaign efficiency ranking
-- Budget shift recommendations
-- Spend pacing checks
-- Recommendations only unless explicitly approved
-
-### Skill 4: `ad-copy-generator`
-**Purpose:** Generate ad copy matched to specific image creatives.
-
-Capabilities:
-- Analyze image creative
-- Cross-reference winning copy patterns when read-only data is available
-- Generate headline/body variants
-- Output payload candidates for `ad-upload` dry runs
-
-### Skill 5: `ad-upload`
-**Purpose:** Prepare upload/create payloads for Meta.
-
-Capabilities:
-- Build creative/ad payload candidates
-- Validate payload posture
-- Use official CLI-first where supported
-- Create only as `PAUSED`, only after explicit approval
-
-### Skill 6: `pixel-capi`
-**Purpose:** Audit Meta Pixel + Conversions API setup.
-
-Capabilities:
-- Dataset/pixel inventory via official CLI where supported
-- CAPI testing remains separate and approval-gated because it can send events to Meta
-
----
-
-## Data Flow
-
-### Morning Briefing
-1. Cron or user triggers `./run.sh daily-check`.
-2. `run.sh` calls `scripts/meta-kit.sh`.
-3. Adapter loads config and mode.
-4. In `mock` mode, fixtures are used.
-5. In `read-only` mode, the adapter calls official Ads CLI and saves snapshots.
-6. Reports identify pacing, active campaigns, trends, winners, bleeders, and fatigue.
-7. Agent presents recommendations and asks before any action.
-
-### On-Demand
-1. User asks a question.
-2. Agent selects the matching report command.
-3. Adapter pulls mock/read-only data.
-4. Agent interprets against `ad-config.json` and brand memory.
-5. If spend-impacting action is useful, agent creates a dry-run plan and waits for approval.
-
----
+- **Read backend:** Graph API directly (`/insights` at campaign and ad level, daily series, today's spend; campaigns, ad sets and active ad counts). The official CLI's `insights get` is account-level only, so it can't produce per-ad rows.
+- **Mutation executor:** the official Meta Ads CLI, run only by `apply`.
+- **Graph version:** `META_GRAPH_API_VERSION` (default `v27.0`), `META_GRAPH_API_BASE` (default `https://graph.facebook.com`). `doctor` warns within 60 days of a known sunset.
+- **Config and state** live in `$META_KIT_HOME` (default `~/.config/meta-ads-kit`), never in the install dir.
 
 ## Modes
 
-| Mode | Purpose | External calls | Mutations |
-|---|---|---:|---:|
-| `mock` | Local development/demo | No | No |
-| `read-only` | Real reporting | Yes, read-only | No |
-| `live-approved` | Explicitly approved mutation session | Yes | Approval-gated |
+| Mode | Reads | Proposals | Apply |
+|---|---|---|---|
+| `mock` (default) | fixtures | yes (fixture state) | no |
+| `read-only` | Graph | yes (+ Graph `validate_only`) | no |
+| `live-approved` | Graph | yes | yes, with `META_KIT_APPROVAL_ID` and `--confirm <plan_hash>` |
 
----
+## Commands
 
-## Safety Model
+Reports: `daily-check`, `overview`, `campaigns [--status]`, `bleeders`, `winners [--limit]`, `fatigue`, `efficiency`, `recommend`, `pacing`, `creative-copy --ad-ids`, `bundle`. Global options anywhere: `--account`, `--preset`, `--output text|json`, `--config`.
 
-### Read-only by default
-Reporting can run in `mock` or `read-only`. Live mutations are never implicit.
+Changes: `propose <pause|resume|set-daily-budget|create-ad|swap-creative>` and `apply --proposal <file> --confirm <plan_hash>`.
 
-### Approval required
-Any action that affects spend requires explicit user confirmation:
-- create/update/delete resources
-- pause/resume/status changes
-- budget changes
-- any command using `--force`
+Setup: `init`, `doctor [--online]`. Handoff: `stealads-handoff [--preset] [--from-snapshot] [--output json]`.
 
-### Dry-run artifacts
-Every proposed mutation writes a JSON artifact under `local/dry-runs/` containing:
-- timestamp
-- account ID
-- mode
-- exact command preview
-- payload path
-- risk note
-- approval requirement
-- rollback note
+## Analysis rules
 
-### PAUSED-only creation
-New campaigns/ad sets/ads/creatives must be created as `PAUSED` unless a later reviewed version intentionally changes this. Deletes remain unsupported in v1.
+Thresholds come from `ad-config.json` (`alerts.*`, `benchmarks.*`).
 
-### Secrets
-Ignored by git:
-- `.env`
-- `.env.*.local`
-- `local/`
-- `*.token`
-- `*.secrets`
+- **Bleeder:** spend ≥ `bleeder_spend_threshold` and any of CTR < `bleeder_ctr_threshold`, frequency > `bleeder_frequency_threshold`, CPA > 1.5 × `target_cpa` (with conversions), CPC > `max_cpc`.
+- **Winner:** spend ≥ the same floor, CTR ≥ `min_ctr`, frequency ≤ `max_frequency`, not a bleeder.
+- **Fatigue:** per ad, peak-to-latest CTR drop and first-to-last CPC rise over the daily series. FATIGUED needs ≥ 3 days and drop ≥ `fatigue_ctr_drop_pct`; then HIGH_FREQUENCY, CPC_RISING (≥ `fatigue_cpc_rise_pct`), LOW_DATA, OK.
+- **Pacing:** today's spend vs the sum of active daily budgets (campaign CBO or ad set ABO); ±`spend_pace_alert_pct`. Lifetime budgets are reported separately.
+- **Efficiency:** ROAS if any campaign has value for `conversion_event`, else CPA, else CTR/CPC.
+- **Currency:** budgets from Graph are in minor units except zero-decimal currencies (JPY, KRW, …).
 
----
+## Proposal / apply contract (`meta-ads-kit/proposal@1`)
 
-## Benchmarks & Thresholds
+A proposal records `account_id`, `action`, `target` (type, id, name, current state), `change`, `spend_impact`, `commands` (one argv per step; create-ad has two, with a `{creative_id}` placeholder), `validate_only` result, notes, `created_at`, `expires_at` (30 minutes), and `plan_hash` (first 12 hex of the SHA-256 of the canonical proposal body).
 
-Default thresholds in `ad-config.json`:
+`apply` requires `live-approved`, `META_KIT_APPROVAL_ID`, a matching `--confirm`, an unedited, unexpired, not-yet-applied proposal for the same account, a successful `validate_only` where the object exists, and no drift between the recorded and current state (or image hash for create-ad). It writes an `.applied` marker and one JSONL line to `audit.log`.
 
-| Metric | Default | Purpose |
-|--------|---------|---------|
-| Bleeder CTR | < 1.0% | Flag underperforming ads |
-| Max frequency | > 3.5 | Creative fatigue signal |
-| Fatigue CTR drop | > 20% over 3 days | Early fatigue warning |
-| Spend pace alert | ±15% of daily budget | Over/underspend warning |
-| Target CPA | $25.00 | Campaign efficiency target |
-| Target ROAS | 3.0x | Return on ad spend target |
+Guards: creates are PAUSED only; deletes unsupported; budget changes beyond `max_budget_change_pct` (default 50) or above `max_daily_budget` need `--allow-large-change` at propose time, after the user confirms that size of change.
 
----
+## Secrets
+
+- Tokens are sent with `curl -K -` (`Authorization: Bearer`), never in argv or URLs. `paging.next` URLs are stripped of `access_token` before reuse.
+- Snapshots, proposals, audit lines and the StealAds handoff never contain the token.
+- `.env` parsing rejects invalid keys and never overrides variables already set.
 
 ## Verification
 
-Local/static:
-
 ```bash
-bash -n run.sh scripts/*.sh scripts/lib/*.sh
+./evals/run.py                       # offline suite; curl and meta are PATH shims that fail on unmocked calls
+./scripts/build-goldens.sh --check
 ```
 
-Mock reports:
+CI (`.github/workflows/evals.yml`) runs the suite, shellcheck and the goldens check on Linux and macOS.
 
-```bash
-META_KIT_MODE=mock ./run.sh daily-check
-META_KIT_MODE=mock ./run.sh overview --preset last_7d
-META_KIT_MODE=mock ./run.sh campaigns
-META_KIT_MODE=mock ./run.sh bleeders
-META_KIT_MODE=mock ./run.sh winners
-META_KIT_MODE=mock ./run.sh fatigue
-META_KIT_MODE=mock ./run.sh efficiency
-META_KIT_MODE=mock ./run.sh pacing
-META_KIT_MODE=mock ./scripts/meta-kit.sh doctor
-```
+## Out of scope
 
-Official CLI help, no credentials required:
-
-```bash
-uvx --python 3.12 --from meta-ads meta --help
-uvx --python 3.12 --from meta-ads meta ads --help
-uvx --python 3.12 --from meta-ads meta ads campaign list --help
-uvx --python 3.12 --from meta-ads meta ads insights get --help
-```
-
----
-
-## Future Roadmap
-
-- [ ] Real read-only validation against one approved account
-- [ ] Official CLI-backed creative/ad upload dry-run payloads
-- [ ] Multi-account agency mode with per-client env files
-- [ ] Weekly report artifacts
-- [ ] Creative performance dashboards
-- [ ] Automated A/B test analysis
-- [ ] Google Ads adapter
+Campaign/ad set creation, targeting edits, deletes, catalogs, Google Ads, scheduling/notifications (use the agent's scheduler), calling Meta Ads MCP or StealAds from scripts.

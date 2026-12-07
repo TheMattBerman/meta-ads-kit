@@ -8,16 +8,29 @@
     "target_roas": 3.0,
     "max_frequency": 3.5,
     "min_ctr": 1.0,
-    "max_cpc": 2.50
+    "max_cpc": 2.50,
+    "conversion_event": "offsite_conversion.fb_pixel_purchase"
   },
   "alerts": {
     "bleeder_ctr_threshold": 1.0,
     "bleeder_frequency_threshold": 3.5,
+    "bleeder_spend_threshold": 10,
     "fatigue_ctr_drop_pct": 20,
-    "spend_pace_alert_pct": 15
+    "fatigue_cpc_rise_pct": 15,
+    "spend_pace_alert_pct": 15,
+    "max_budget_change_pct": 50,
+    "max_daily_budget": null
   },
   "reporting": {
     "default_preset": "last_7d",
     "timezone": "America/New_York"
+  },
+  "stealads": {
+    "brand_id": null,
+    "brand_name": null,
+    "competitors": [],
+    "category_keywords": [],
+    "default_size": "4:5",
+    "max_refresh_ads": 5
   }
 }

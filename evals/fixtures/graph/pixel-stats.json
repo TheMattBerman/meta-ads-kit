@@ -1,0 +1,18 @@
+{
+  "data": [
+    {
+      "start_time": "2026-12-07T11:00:00+0000",
+      "aggregation": "event",
+      "data": [
+        {
+          "value": "PageView",
+          "count": 1200
+        },
+        {
+          "value": "Purchase",
+          "count": 42
+        }
+      ]
+    }
+  ]
+}

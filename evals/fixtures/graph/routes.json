@@ -1,0 +1,187 @@
+[
+  {
+    "method": "GET",
+    "path": "/v27.0/act_123",
+    "params": {},
+    "fixture": "account.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/act_123/insights",
+    "params": {
+      "date_preset": "*",
+      "fields": "spend,account_currency"
+    },
+    "fixture": "acct-period.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/act_123/insights",
+    "params": {
+      "date_preset": "today",
+      "fields": "spend"
+    },
+    "fixture": "acct-today.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/act_123/insights",
+    "params": {
+      "level": "campaign",
+      "date_preset": "*"
+    },
+    "fixture": "camp-period.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/act_123/insights",
+    "params": {
+      "level": "campaign",
+      "date_preset": "today"
+    },
+    "fixture": "camp-today.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/act_123/insights",
+    "params": {
+      "level": "ad",
+      "date_preset": "*"
+    },
+    "fixture": "ad-period.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/act_123/insights",
+    "params": {
+      "level": "ad",
+      "date_preset": "*",
+      "time_increment": "1"
+    },
+    "fixture": "ad-daily.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/act_123/campaigns",
+    "params": {},
+    "fixture": "campaigns.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/act_123/adsets",
+    "params": {},
+    "fixture": "adsets.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/act_123/ads",
+    "params": {
+      "effective_status": "[\"ACTIVE\"]",
+      "summary": "total_count"
+    },
+    "fixture": "ads-active.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/3303003",
+    "params": {},
+    "fixture": "ad-3303003.json"
+  },
+  {
+    "method": "POST",
+    "path": "/v27.0/3303003",
+    "params": {
+      "execution_options": "[\"validate_only\"]"
+    },
+    "fixture": "validate-ok.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/1201001",
+    "params": {},
+    "fixture": "campaign-1201001.json"
+  },
+  {
+    "method": "POST",
+    "path": "/v27.0/1201001",
+    "params": {
+      "execution_options": "[\"validate_only\"]"
+    },
+    "fixture": "validate-ok.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/3303001",
+    "params": {
+      "fields": "*"
+    },
+    "fixture": "creative-3303001.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/me",
+    "params": {},
+    "fixture": "me.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/act_123/adspixels",
+    "params": {},
+    "fixture": "adspixels.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/555000111",
+    "params": {},
+    "fixture": "pixel-555000111.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/555000111/stats",
+    "params": {},
+    "fixture": "pixel-stats.json"
+  },
+  {
+    "method": "POST",
+    "path": "/v27.0/555000111/events",
+    "params": {},
+    "fixture": "events-ok.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/555000999",
+    "params": {},
+    "fixture": "error-400-pixel.json",
+    "status": 400
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/555000999/stats",
+    "params": {},
+    "fixture": "error-400-pixel.json",
+    "status": 400
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/dataset_quality",
+    "params": {
+      "dataset_id": "555000111"
+    },
+    "fixture": "dataset-quality.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/dataset_quality",
+    "params": {
+      "dataset_id": "555000999"
+    },
+    "fixture": "error-400-pixel.json",
+    "status": 400
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/123",
+    "params": {},
+    "fixture": "pixel-name.json"
+  }
+]

@@ -1,0 +1,75 @@
+{
+  "data": [
+    {
+      "ad_id": "3303004",
+      "ad_name": "UGC Retargeting - Testimonial",
+      "campaign_name": "Retargeting - 30d",
+      "spend": "301.2",
+      "impressions": "18110",
+      "clicks": "540",
+      "ctr": "2.981778",
+      "cpc": "0.557778",
+      "frequency": "2.201991",
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "1"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "21"
+        }
+      ],
+      "cost_per_action_type": [
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "14.342857"
+        }
+      ],
+      "purchase_roas": [
+        {
+          "action_type": "omni_purchase",
+          "value": "4.6"
+        }
+      ]
+    },
+    {
+      "ad_id": "3303005",
+      "ad_name": "Discount Reminder",
+      "campaign_name": "Retargeting - 30d",
+      "spend": "218.65",
+      "impressions": "26010",
+      "clicks": "362",
+      "ctr": "1.391772",
+      "cpc": "0.604006",
+      "frequency": "4.099812",
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "1"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "10"
+        }
+      ],
+      "cost_per_action_type": [
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "21.865"
+        }
+      ],
+      "purchase_roas": [
+        {
+          "action_type": "omni_purchase",
+          "value": "3.4"
+        }
+      ]
+    }
+  ],
+  "paging": {
+    "cursors": {
+      "before": "PAGE2"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+Winners: last_7d
+=======
+Rule: spend >= 10, CTR >= 1%, frequency <= 3.5, not a bleeder
+- UGC Retargeting - Testimonial | CTR 2.98%, CPC $0.56, spend $301.20, freq 2.20, CPA $14.34
+- Video Hook - Founder Story | CTR 1.85%, CPC $0.43, spend $330.22, freq 2.70, CPA $15.01
+- Static - Offer Stack | CTR 1.08%, CPC $0.72, spend $289.10, freq 3.10, CPA $32.12

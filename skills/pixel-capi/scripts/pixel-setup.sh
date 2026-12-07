@@ -6,24 +6,17 @@
 #
 # Platforms: nextjs, shopify, wordpress, webflow, ghl, clickfunnels, custom
 #
-# Requires: META_TOKEN env var, or ACCESS_TOKEN as fallback
+# Optional: META_TOKEN or ACCESS_TOKEN (only used to show the pixel's name).
+# Snippets use the kit's Graph API version (META_GRAPH_API_VERSION, default v27.0;
+# `run.sh doctor` shows it) and always send the token in an Authorization header,
+# never in a URL.
 
 set -euo pipefail
 
-API_BASE="https://graph.facebook.com/v19.0"
+# shellcheck source=_common.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_common.sh"
 
-get_token() {
-  if [[ -n "${META_TOKEN:-}" ]]; then
-    echo "$META_TOKEN"
-    return
-  fi
-  if [[ -n "${ACCESS_TOKEN:-}" ]]; then
-    echo "$ACCESS_TOKEN"
-    return
-  fi
-  echo "ERROR: META_TOKEN or ACCESS_TOKEN not set" >&2
-  exit 1
-}
+V="$META_GRAPH_API_VERSION"
 
 if [[ $# -lt 2 ]]; then
   echo "Usage: pixel-setup.sh <platform> <pixel_id>" >&2
@@ -31,14 +24,17 @@ if [[ $# -lt 2 ]]; then
   exit 1
 fi
 
-PLATFORM="${1,,}"
+PLATFORM="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
 PIXEL_ID="$2"
-TOKEN=$(get_token)
+if [[ ! "$PIXEL_ID" =~ ^[0-9]+$ ]]; then
+  echo "ERROR: pixel_id must be numeric" >&2
+  exit 1
+fi
 
-# Fetch pixel name for display
-PIXEL_NAME=$(curl -sf \
-  "${API_BASE}/${PIXEL_ID}?fields=name&access_token=${TOKEN}" 2>/dev/null | \
-  jq -r '.name // "Your Pixel"' 2>/dev/null || echo "Your Pixel")
+PIXEL_NAME="Your Pixel"
+if [[ -n "${ACCESS_TOKEN:-}" ]]; then
+  PIXEL_NAME="$(graph_get "$PIXEL_ID" "fields=name" 2>/dev/null | jq -r '.name // "Your Pixel"' 2>/dev/null || echo "Your Pixel")"
+fi
 
 echo ""
 echo "========================================"
@@ -134,6 +130,11 @@ STEP 2 -- Track standard events (client component)
   'use client'
   import { useEffect } from 'react'
 
+  function getCookie(name: string): string | null {
+    const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'))
+    return match ? match[2] : null
+  }
+
   export function TrackPurchase({ orderId, value, currency = 'USD' }) {
     useEffect(() => {
       const eventId = 'purchase_' + orderId + '_' + Date.now();
@@ -159,23 +160,41 @@ STEP 2 -- Track standard events (client component)
         })
       });
     }, []);
+    return null;
   }
 
 STEP 3 -- Create CAPI API route (app/api/capi/route.ts)
+
+  This route only accepts same-origin browser requests for a fixed list of
+  events, so it is not an open relay into your pixel.
 
   import { NextRequest, NextResponse } from 'next/server'
   import crypto from 'crypto'
 
   const PIXEL_ID = '${PIXEL_ID}'
+  const GRAPH_VERSION = '${V}'  // match \`run.sh doctor\`; bump when Meta sunsets it
   const ACCESS_TOKEN = process.env.META_CAPI_TOKEN!
+  const SITE_ORIGIN = process.env.SITE_ORIGIN  // e.g. https://www.yoursite.com
+  const ALLOWED_EVENTS = new Set(['PageView', 'ViewContent', 'AddToCart', 'InitiateCheckout', 'Lead', 'Purchase'])
 
   function sha256(value: string): string {
     return crypto.createHash('sha256').update(value.trim().toLowerCase()).digest('hex')
   }
 
   export async function POST(req: NextRequest) {
+    // Same-origin only: reject cross-site posts and foreign origins.
+    const fetchSite = req.headers.get('sec-fetch-site')
+    const origin = req.headers.get('origin')
+    if ((fetchSite && fetchSite !== 'same-origin') || (SITE_ORIGIN && origin !== SITE_ORIGIN)) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 })
+    }
+
     const body = await req.json()
-    const ip = req.headers.get('x-forwarded-for') ?? req.ip ?? ''
+    if (!ALLOWED_EVENTS.has(body.event_name)) {
+      return NextResponse.json({ error: 'unsupported event' }, { status: 400 })
+    }
+    // x-forwarded-for can be a list: the first hop is the client.
+    const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim()
     const ua = req.headers.get('user-agent') ?? ''
 
     const userData: Record<string, string> = {
@@ -208,26 +227,33 @@ STEP 3 -- Create CAPI API route (app/api/capi/route.ts)
     const payload = { data: [event] }
 
     const res = await fetch(
-      \`https://graph.facebook.com/v19.0/\${PIXEL_ID}/events?access_token=\${ACCESS_TOKEN}\`,
+      \`https://graph.facebook.com/\${GRAPH_VERSION}/\${PIXEL_ID}/events\`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: \`Bearer \${ACCESS_TOKEN}\`,
+        },
         body: JSON.stringify(payload),
       }
     )
 
-    return NextResponse.json(await res.json())
+    const result = await res.json()
+    // Return only what the browser needs; never echo Graph bodies wholesale.
+    return NextResponse.json({ ok: res.ok, events_received: result.events_received ?? 0 }, { status: res.ok ? 200 : 502 })
   }
 
 STEP 4 -- Environment variables (.env.local)
 
   META_CAPI_TOKEN=your_system_user_token_here
+  SITE_ORIGIN=https://www.yoursite.com
 
 COMMON GOTCHAS:
 - Fire fbq() only client-side (useEffect / 'use client') -- never in server components
 - next/script with strategy="afterInteractive" ensures pixel loads after hydration
 - Pass eventID in the third argument to fbq('track', ...) not second
-- Use 'x-forwarded-for' header for real IP behind load balancers
+- Use the FIRST 'x-forwarded-for' hop for the client IP behind load balancers
+  (req.ip was removed in Next.js 15)
 
 EOF
   print_dedup_note
@@ -334,7 +360,7 @@ STEP 1 -- Install pixel base code
         s.parentNode.insertBefore(t,s)}(window, document,'script',
         'https://connect.facebook.net/en_US/fbevents.js');
 
-        <?php if (is_user_logged_in()): $user = wp_get_current_user(); ?>
+        <?php if (is_user_logged_in()): \$user = wp_get_current_user(); ?>
         fbq('init', '${PIXEL_ID}', {
           em: '<?php echo hash('sha256', strtolower(trim(\$user->user_email))); ?>',
           fn: '<?php echo hash('sha256', strtolower(trim(\$user->first_name))); ?>',
@@ -398,9 +424,12 @@ STEP 2 -- WooCommerce purchase event
         ]],
       ];
 
-      wp_remote_post("https://graph.facebook.com/v19.0/\$pixel_id/events?access_token=\$token", [
+      wp_remote_post("https://graph.facebook.com/${V}/\$pixel_id/events", [
         'body' => wp_json_encode(\$payload),
-        'headers' => ['Content-Type' => 'application/json'],
+        'headers' => [
+          'Content-Type' => 'application/json',
+          'Authorization' => 'Bearer ' . \$token,
+        ],
       ]);
     }
 
@@ -475,9 +504,9 @@ STEP 3 -- Set up n8n webhook to send CAPI
 
   n8n webhook trigger -> HTTP Request node:
 
-    URL: https://graph.facebook.com/v19.0/${PIXEL_ID}/events
+    URL: https://graph.facebook.com/${V}/${PIXEL_ID}/events
     Method: POST
-    Authentication: Header Auth (access_token = your token)
+    Authentication: Header Auth (name: Authorization, value: Bearer <your token>)
 
     Body (JSON):
     {
@@ -499,7 +528,7 @@ STEP 3 -- Set up n8n webhook to send CAPI
 
 COMMON GOTCHAS:
 - Webflow sites can't run server code -- always route CAPI through an external service
-- Use n8n self-hosted (Emerald's n8n) or Zapier/Make for the webhook handler
+- Use a self-hosted n8n, Zapier or Make for the webhook handler
 - IP must be read server-side from request headers -- client-side IP is unreliable
 
 EOF
@@ -541,9 +570,11 @@ STEP 3 -- Custom CAPI for complex funnels (via GHL webhook)
   Trigger: Form Submitted / Booking Created / Payment Received
   Action: Webhook
 
-  URL: https://graph.facebook.com/v19.0/${PIXEL_ID}/events?access_token=YOUR_TOKEN
+  URL: https://graph.facebook.com/${V}/${PIXEL_ID}/events
   Method: POST
-  Content-Type: application/json
+  Headers:
+    Content-Type: application/json
+    Authorization: Bearer YOUR_TOKEN   (keep it in a custom value, not in the URL)
 
   Body:
   {
@@ -608,8 +639,9 @@ STEP 3 -- Custom CAPI via CF2 webhooks (fallback / additional events)
   Funnels > Automation > Webhook:
   Trigger: Purchase / Opt-in / etc.
 
-  URL: https://graph.facebook.com/v19.0/${PIXEL_ID}/events?access_token=YOUR_TOKEN
+  URL: https://graph.facebook.com/${V}/${PIXEL_ID}/events
   Method: POST
+  Header: Authorization: Bearer YOUR_TOKEN   (never put the token in the URL)
 
   Map contact fields to CAPI payload manually.
   CF2 provides: email, phone, first_name, last_name, ip_address, user_agent
@@ -687,14 +719,15 @@ STEP 3 -- Server-side CAPI endpoint (bash/curl example)
 
   Your server receives the eventId and user data, then calls:
 
-    curl -s -X POST "https://graph.facebook.com/v19.0/${PIXEL_ID}/events" \
+    # Token from your server's secret store, sent as a header (never in the URL).
+    curl -s -X POST "https://graph.facebook.com/${V}/${PIXEL_ID}/events" \
       -H "Content-Type: application/json" \
+      -H "Authorization: Bearer \$META_CAPI_TOKEN" \
       -d '{
-        "access_token": "YOUR_TOKEN",
         "data": [{
           "event_name": "Purchase",
           "event_time": '"\$(date +%s)"',
-          "event_id": "purchase_ORDER123_'"\$(date +%s%3N)"'",
+          "event_id": "purchase_ORDER123",
           "event_source_url": "https://yoursite.com/thank-you",
           "action_source": "website",
           "user_data": {
@@ -712,12 +745,12 @@ STEP 3 -- Server-side CAPI endpoint (bash/curl example)
         }]
       }'
 
-STEP 4 -- Hashing reference (SHA-256)
+STEP 4 -- Hashing reference (SHA-256; on macOS use \`shasum -a 256\` instead of sha256sum)
 
   Email:     echo -n "user@example.com" | sha256sum | cut -d' ' -f1
   Phone:     echo -n "15551234567" | sha256sum | cut -d' ' -f1   # digits only, with country code
   Name:      echo -n "john" | sha256sum | cut -d' ' -f1           # lowercase, trimmed
-  City:      echo -n "new york" | sha256sum | cut -d' ' -f1       # lowercase
+  City:      echo -n "newyork" | sha256sum | cut -d' ' -f1        # lowercase, no spaces
   State:     echo -n "ny" | sha256sum | cut -d' ' -f1             # 2-letter, lowercase
   ZIP:       echo -n "10001" | sha256sum | cut -d' ' -f1          # digits only
   Country:   echo -n "us" | sha256sum | cut -d' ' -f1             # 2-letter ISO, lowercase

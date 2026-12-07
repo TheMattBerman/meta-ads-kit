@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Official Meta Ads CLI (`meta`) shim for offline evals.
+
+- Answers --version / --help.
+- Records every invocation as JSONL in $META_KIT_SHIM_LOG.
+- Mutations (create/update/delete) exit 98 ("mutation attempted") unless the
+  test sets META_KIT_EVAL_ALLOW_APPLY=1; then they return a fake success from
+  evals/fixtures/meta-cli/.
+- Reads are not used by the kit (Graph is the read backend) and exit 99.
+- An access token in argv exits 97.
+"""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FIXTURES = os.path.normpath(os.path.join(HERE, "..", "fixtures", "meta-cli"))
+GLOBAL_WITH_ARG = {"--output", "-o"}
+GLOBAL_FLAGS = {"--no-input", "--no-color", "--debug"}
+
+
+def log(record):
+    path = os.environ.get("META_KIT_SHIM_LOG")
+    if path:
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, sort_keys=True) + "\n")
+
+
+def main(argv):
+    if argv[:1] == ["--version"]:
+        print("meta-ads 1.3.1 (meta-ads-kit eval shim)")
+        return 0
+    if "--help" in argv or "-h" in argv:
+        print("Usage: meta [OPTIONS] COMMAND [ARGS]... (eval shim)")
+        return 0
+    rest, i = [], 0
+    while i < len(argv):
+        if argv[i] in GLOBAL_WITH_ARG:
+            i += 2
+        elif argv[i] in GLOBAL_FLAGS:
+            i += 1
+        else:
+            rest.append(argv[i])
+            i += 1
+    env_token = os.environ.get("ACCESS_TOKEN", "")
+    joined = "\n".join(argv)
+    token_in_argv = bool(env_token and env_token in joined) or "access_token" in joined
+    verb = rest[2] if len(rest) > 2 else ""
+    resource = rest[1] if len(rest) > 1 else ""
+    mutation = verb in ("create", "update", "delete")
+    record = {
+        "tool": "meta",
+        "argv": [a.replace(env_token, "REDACTED") if env_token else a for a in argv],
+        "command": rest,
+        "mutation": mutation,
+        "token_in_argv": token_in_argv,
+        "env_token_present": bool(env_token),
+    }
+    if token_in_argv:
+        record["exit"] = 97
+        log(record)
+        sys.stderr.write("SHIM: access token in meta argv\n")
+        return 97
+    if not mutation:
+        record["exit"] = 99
+        log(record)
+        sys.stderr.write("SHIM: unmocked meta command: %s\n" % " ".join(rest))
+        return 99
+    if os.environ.get("META_KIT_EVAL_ALLOW_APPLY") != "1":
+        record["exit"] = 98
+        log(record)
+        sys.stderr.write("SHIM: mutation attempted: %s\n" % " ".join(rest))
+        return 98
+    fixture = os.path.join(FIXTURES, "%s-%s.json" % (resource, verb))
+    with open(fixture, encoding="utf-8") as fh:
+        body = json.load(fh)
+    if verb == "update" and len(rest) > 3:
+        body["id"] = rest[3]
+    record["exit"] = 0
+    log(record)
+    print(json.dumps(body))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,31 @@
+{
+  "web": [
+    {
+      "event_name": "Purchase",
+      "event_match_quality": {
+        "composite_score": 8.7,
+        "match_key_feedback": [
+          {
+            "identifier": "email",
+            "coverage": {
+              "percentage": 91.2
+            }
+          },
+          {
+            "identifier": "phone",
+            "coverage": {
+              "percentage": 64.0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "event_name": "PageView",
+      "event_match_quality": {
+        "composite_score": 6.1,
+        "match_key_feedback": []
+      }
+    }
+  ]
+}

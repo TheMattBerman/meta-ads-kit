@@ -1,0 +1,22 @@
+[
+  {
+    "method": "GET",
+    "path": "/v27.0/act_123/insights",
+    "params": {
+      "level": "ad",
+      "date_preset": "*",
+      "fields": "ad_id,ad_name,campaign_name,spend,impressions,clicks,ctr,cpc,frequency,actions,cost_per_action_type,purchase_roas"
+    },
+    "fixture": "ad-period-page1.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/act_123/insights",
+    "params": {
+      "level": "ad",
+      "date_preset": "*",
+      "after": "PAGE2"
+    },
+    "fixture": "ad-period-page2.json"
+  }
+]

@@ -1,0 +1,66 @@
+{
+  "data": [
+    {
+      "campaign_id": "1201001",
+      "campaign_name": "Prospecting - Broad",
+      "spend": "1120.4",
+      "impressions": "149920",
+      "clicks": "2148",
+      "ctr": "1.432764",
+      "cpc": "0.521601",
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "1"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "39"
+        }
+      ],
+      "cost_per_action_type": [
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "28.728205"
+        }
+      ],
+      "purchase_roas": [
+        {
+          "action_type": "omni_purchase",
+          "value": "2.401733"
+        }
+      ]
+    },
+    {
+      "campaign_id": "1201002",
+      "campaign_name": "Retargeting - 30d",
+      "spend": "519.85",
+      "impressions": "44120",
+      "clicks": "1048",
+      "ctr": "2.375340",
+      "cpc": "0.496040",
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "1"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "31"
+        }
+      ],
+      "cost_per_action_type": [
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "16.769355"
+        }
+      ],
+      "purchase_roas": [
+        {
+          "action_type": "omni_purchase",
+          "value": "4.10022"
+        }
+      ]
+    }
+  ]
+}

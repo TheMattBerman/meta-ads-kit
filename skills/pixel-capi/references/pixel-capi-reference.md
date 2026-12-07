@@ -15,7 +15,7 @@ Apple's App Tracking Transparency (ATT) requires opt-in for tracking. Opt-in rat
 uBlock Origin, Privacy Badger, Brave browser, and system-level blockers (NextDNS, Pi-hole) block pixel requests at the DNS or network layer. Estimated 20-40% of desktop users have some form of ad blocker. The Meta pixel domain `connect.facebook.net` is on virtually every blocklist.
 
 **Third-party cookie deprecation**
-Safari has blocked third-party cookies since 2020. Firefox since 2019. Chrome's Privacy Sandbox is shifting tracking fundamentally. Without third-party cookies, cross-site tracking breaks, and Meta's ability to match conversions to ad clicks degrades.
+Safari has blocked third-party cookies since 2020. Firefox since 2019. Chrome dropped its plan to remove third-party cookies, but blockers, private browsing and consent banners still cut cross-site tracking, and Meta's ability to match conversions to ad clicks degrades with it.
 
 **The result:** If you rely on the browser pixel alone, you are likely reporting 40-60% of actual conversions. Your ROAS looks worse than it is. Your campaigns optimize on incomplete data. Your cost per result is artificially inflated because Meta's algorithm can't see the full picture.
 
@@ -184,8 +184,11 @@ Your server calls the Meta Graph API directly.
 
 **Endpoint:**
 ```
-POST https://graph.facebook.com/v19.0/{pixel_id}/events?access_token={token}
+POST https://graph.facebook.com/v27.0/{pixel_id}/events
+Authorization: Bearer {token}
 ```
+
+Use the Graph version your kit is configured for (`"$KIT/run.sh" doctor` prints it; v27.0 as of 2026-12-07). Send the token in the `Authorization` header, never in the URL: URLs end up in logs.
 
 **Required fields per event:**
 - `event_name` -- Standard event name (Purchase, Lead, etc.)
@@ -897,7 +900,8 @@ fetch('/your-capi-endpoint', {
 
 **Server endpoint (any language) calls:**
 ```
-POST https://graph.facebook.com/v19.0/{pixel_id}/events?access_token={token}
+POST https://graph.facebook.com/v27.0/{pixel_id}/events
+Authorization: Bearer {token}
 Content-Type: application/json
 ```
 
@@ -947,7 +951,8 @@ Test a specific CAPI call from command line:
 
 ```bash
 curl -s -X POST \
-  "https://graph.facebook.com/v19.0/PIXEL_ID/events?access_token=$META_TOKEN" \
+  "https://graph.facebook.com/v27.0/PIXEL_ID/events" \
+  -H "Authorization: Bearer $META_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "data": [{
@@ -1076,7 +1081,7 @@ Run this monthly for every active pixel.
 ### EMQ Scores
 - [ ] Purchase EMQ: target 9.3+
 - [ ] Lead EMQ: target 8.0+
-- [ ] Check in Events Manager > Overview (not just from emq-check.sh estimate)
+- [ ] Check EMQ with emq-check.sh (Dataset Quality API) or Events Manager > Overview; treat a "heuristic" estimate as a hint only
 - [ ] Review EMQ per event type (not just average)
 
 ### Data Quality
@@ -1092,26 +1097,37 @@ Run this monthly for every active pixel.
 ### List pixels for an account
 
 ```
-GET https://graph.facebook.com/v19.0/act_{account_id}/adspixels
-  ?fields=name,id,last_fired_time,is_capi_setup
-  &access_token={token}
+GET https://graph.facebook.com/v27.0/act_{account_id}/adspixels
+  ?fields=name,id,last_fired_time
+Authorization: Bearer {token}
 ```
 
 ### Get pixel config
 
 ```
-GET https://graph.facebook.com/v19.0/{pixel_id}
-  ?fields=name,automatic_matching_fields,first_party_cookie_status,data_use_setting,code,is_capi_setup
-  &access_token={token}
+GET https://graph.facebook.com/v27.0/{pixel_id}
+  ?fields=name,automatic_matching_fields,first_party_cookie_status,data_use_setting,code
+Authorization: Bearer {token}
+```
+
+AdsPixel has no "is CAPI set up" field, and Graph rejects unknown fields. To see whether server events arrive, use the Dataset Quality API below or Events Manager.
+
+### Get real Event Match Quality (Dataset Quality API)
+
+```
+GET https://graph.facebook.com/v27.0/dataset_quality
+  ?dataset_id={pixel_id}
+  &fields=web{event_name,event_match_quality}
+Authorization: Bearer {token}
 ```
 
 ### Get pixel event stats
 
 ```
-GET https://graph.facebook.com/v19.0/{pixel_id}/stats
+GET https://graph.facebook.com/v27.0/{pixel_id}/stats
   ?start_time={unix_timestamp}
   &aggregation=event
-  &access_token={token}
+Authorization: Bearer {token}
 ```
 
 Aggregation options: `event` (by event name), `device` (by device type), `browser` (by browser).
@@ -1119,8 +1135,8 @@ Aggregation options: `event` (by event name), `device` (by device type), `browse
 ### Send CAPI event
 
 ```
-POST https://graph.facebook.com/v19.0/{pixel_id}/events
-  ?access_token={token}
+POST https://graph.facebook.com/v27.0/{pixel_id}/events
+Authorization: Bearer {token}
 
 Body: {
   "data": [ ...event objects... ],
@@ -1152,9 +1168,9 @@ Error response:
 ### Check system user permissions
 
 ```
-GET https://graph.facebook.com/v19.0/me
+GET https://graph.facebook.com/v27.0/me
   ?fields=name,id
-  &access_token={token}
+Authorization: Bearer {token}
 ```
 
 ### Common error codes

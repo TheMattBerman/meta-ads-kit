@@ -1,0 +1,5 @@
+Bleeders: last_7d
+========
+Rule: spend >= 10 and (CTR < 1% or frequency > 3.5 or CPA > 1.5x target 25 or CPC > 2.5)
+- Carousel - Pain Points | spend $501.08, CTR 0.84%, freq 3.90, CPC $0.95, CPA $62.64 | LOW_CTR, HIGH_FREQUENCY, HIGH_CPA
+- Discount Reminder | spend $218.65, CTR 1.39%, freq 4.10, CPC $0.60, CPA $21.87 | HIGH_FREQUENCY

@@ -1,0 +1,8 @@
+[
+  {
+    "method": "GET",
+    "path": "/v27.0/3303003",
+    "params": {},
+    "fixture": "ad-3303003-paused.json"
+  }
+]
