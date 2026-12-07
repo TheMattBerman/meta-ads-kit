@@ -1,0 +1,56 @@
+Meta Ads Daily Check
+====================
+Account: act_123 | Mode: mock | Preset: last_7d
+
+1) Spend / pacing
+Pacing (today)
+======
+Today spend: $252.40 / daily target $230.00 (+10% vs target, alert at +/-15%)
+Status: ON PACE
+
+Today by campaign:
+- Prospecting - Broad: $170.10
+- Retargeting - 30d: $82.30
+
+2) Active campaigns
+Campaigns
+=========
+- Prospecting - Broad [ACTIVE] (1201001) daily $150.00
+- Retargeting - 30d [ACTIVE] (1201002) daily $80.00
+- UGC Test Cell [PAUSED] (1201003) daily $40.00
+
+3) Performance (last_7d)
+Overview
+========
+Preset: last_7d
+Spend (last_7d): $1640.25 | Spend (today): $252.40 | Currency: USD
+Active campaigns: 2 | Active ads: 5
+
+Campaign performance, last_7d:
+- Prospecting - Broad: spend $1120.40, CTR 1.43%, CPC $0.52, conv 39, CPA $28.73, ROAS 2.40
+- Retargeting - 30d: spend $519.85, CTR 2.37%, CPC $0.50, conv 31, CPA $16.77, ROAS 4.10
+
+4) Winners and bleeders
+Winners: last_7d
+=======
+Rule: spend >= 10, CTR >= 1%, frequency <= 3.5, not a bleeder
+- UGC Retargeting - Testimonial | CTR 2.98%, CPC $0.56, spend $301.20, freq 2.20, CPA $14.34
+- Video Hook - Founder Story | CTR 1.85%, CPC $0.43, spend $330.22, freq 2.70, CPA $15.01
+- Static - Offer Stack | CTR 1.08%, CPC $0.72, spend $289.10, freq 3.10, CPA $32.12
+Bleeders: last_7d
+========
+Rule: spend >= 10 and (CTR < 1% or frequency > 3.5 or CPA > 1.5x target 25 or CPC > 2.5)
+- Carousel - Pain Points | spend $501.08, CTR 0.84%, freq 3.90, CPC $0.95, CPA $62.64 | LOW_CTR, HIGH_FREQUENCY, HIGH_CPA
+- Discount Reminder | spend $218.65, CTR 1.39%, freq 4.10, CPC $0.60, CPA $21.87 | HIGH_FREQUENCY
+
+5) Fatigue
+Fatigue: last_7d
+=======
+Rule: FATIGUED = CTR down >= 20% from peak with 3+ daily points; HIGH_FREQUENCY = frequency > 3.5; CPC_RISING = CPC up >= 15% vs first day
+- [FATIGUED] Carousel - Pain Points | CTR peak 1.22% -> 0.84% (-31.2%) | CPC +23% | freq 3.90 | 3 days
+- [HIGH_FREQUENCY] Discount Reminder | CTR peak 1.73% -> 1.39% (-19.7%) | CPC +9% | freq 4.10 | 3 days
+- [OK] Static - Offer Stack | CTR peak 1.32% -> 1.08% (-18.2%) | CPC +11% | freq 3.10 | 3 days
+- [OK] Video Hook - Founder Story | CTR peak 2.01% -> 1.85% (-8.0%) | CPC +5% | freq 2.70 | 3 days
+- [OK] UGC Retargeting - Testimonial | CTR peak 2.98% -> 2.98% (no drop) | CPC -5% | freq 2.20 | 3 days
+
+Creative refresh suggested: 2 ads → ./run.sh stealads-handoff

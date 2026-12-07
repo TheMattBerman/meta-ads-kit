@@ -1,0 +1,5 @@
+Efficiency: last_7d
+==========
+Ranked by: ROAS (higher is better)
+- Retargeting - 30d | CTR 2.37%, CPC $0.50, spend $519.85, conv 31, CPA $16.77, ROAS 4.10
+- Prospecting - Broad | CTR 1.43%, CPC $0.52, spend $1120.40, conv 39, CPA $28.73, ROAS 2.40

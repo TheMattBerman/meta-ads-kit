@@ -1,0 +1,5 @@
+Campaigns
+=========
+- Prospecting - Broad [ACTIVE] (1201001) daily $150.00
+- Retargeting - 30d [ACTIVE] (1201002) daily $80.00
+- UGC Test Cell [PAUSED] (1201003) daily $40.00

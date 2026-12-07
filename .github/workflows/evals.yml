@@ -1,0 +1,49 @@
+name: evals
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install jq and shellcheck (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y jq shellcheck
+
+      - name: Install jq (macOS)
+        if: runner.os == 'macOS'
+        run: command -v jq || brew install jq
+
+      - name: Tool versions
+        run: |
+          bash --version | head -n 1
+          jq --version
+          python3 --version
+
+      - name: Static checks
+        run: |
+          bash -n run.sh install.sh uninstall.sh scripts/*.sh scripts/lib/*.sh skills/*/scripts/*.sh
+          if command -v shellcheck >/dev/null; then
+            shellcheck -S warning run.sh install.sh uninstall.sh scripts/*.sh scripts/lib/*.sh skills/*/scripts/*.sh
+          fi
+
+      - name: macOS uses the system bash 3.2
+        if: runner.os == 'macOS'
+        run: /bin/bash -c 'echo "$BASH_VERSION"; [[ "${BASH_VERSINFO[0]}" -eq 3 ]]'
+
+      - name: Offline eval suite
+        run: ./evals/run.py
+
+      - name: Goldens are current
+        run: ./scripts/build-goldens.sh --check

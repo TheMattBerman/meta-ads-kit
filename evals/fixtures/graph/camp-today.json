@@ -1,0 +1,14 @@
+{
+  "data": [
+    {
+      "campaign_id": "1201001",
+      "campaign_name": "Prospecting - Broad",
+      "spend": "170.1"
+    },
+    {
+      "campaign_id": "1201002",
+      "campaign_name": "Retargeting - 30d",
+      "spend": "82.3"
+    }
+  ]
+}

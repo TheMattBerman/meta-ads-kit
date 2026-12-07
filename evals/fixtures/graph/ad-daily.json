@@ -1,0 +1,139 @@
+{
+  "data": [
+    {
+      "ad_id": "3303001",
+      "ad_name": "Video Hook - Founder Story",
+      "date_start": "2026-12-01",
+      "date_stop": "2026-12-01",
+      "ctr": "2.01",
+      "cpc": "0.41",
+      "frequency": "2.2"
+    },
+    {
+      "ad_id": "3303001",
+      "ad_name": "Video Hook - Founder Story",
+      "date_start": "2026-12-03",
+      "date_stop": "2026-12-03",
+      "ctr": "1.92",
+      "cpc": "0.42",
+      "frequency": "2.4"
+    },
+    {
+      "ad_id": "3303001",
+      "ad_name": "Video Hook - Founder Story",
+      "date_start": "2026-12-06",
+      "date_stop": "2026-12-06",
+      "ctr": "1.85",
+      "cpc": "0.43",
+      "frequency": "2.7"
+    },
+    {
+      "ad_id": "3303002",
+      "ad_name": "Static - Offer Stack",
+      "date_start": "2026-12-01",
+      "date_stop": "2026-12-01",
+      "ctr": "1.32",
+      "cpc": "0.65",
+      "frequency": "2.6"
+    },
+    {
+      "ad_id": "3303002",
+      "ad_name": "Static - Offer Stack",
+      "date_start": "2026-12-03",
+      "date_stop": "2026-12-03",
+      "ctr": "1.18",
+      "cpc": "0.69",
+      "frequency": "2.8"
+    },
+    {
+      "ad_id": "3303002",
+      "ad_name": "Static - Offer Stack",
+      "date_start": "2026-12-06",
+      "date_stop": "2026-12-06",
+      "ctr": "1.08",
+      "cpc": "0.72",
+      "frequency": "3.1"
+    },
+    {
+      "ad_id": "3303003",
+      "ad_name": "Carousel - Pain Points",
+      "date_start": "2026-12-01",
+      "date_stop": "2026-12-01",
+      "ctr": "1.220004",
+      "cpc": "0.77",
+      "frequency": "3.2"
+    },
+    {
+      "ad_id": "3303003",
+      "ad_name": "Carousel - Pain Points",
+      "date_start": "2026-12-03",
+      "date_stop": "2026-12-03",
+      "ctr": "0.970221",
+      "cpc": "0.88",
+      "frequency": "3.5"
+    },
+    {
+      "ad_id": "3303003",
+      "ad_name": "Carousel - Pain Points",
+      "date_start": "2026-12-06",
+      "date_stop": "2026-12-06",
+      "ctr": "0.841552",
+      "cpc": "0.95",
+      "frequency": "3.901221"
+    },
+    {
+      "ad_id": "3303004",
+      "ad_name": "UGC Retargeting - Testimonial",
+      "date_start": "2026-12-01",
+      "date_stop": "2026-12-01",
+      "ctr": "2.85",
+      "cpc": "0.59",
+      "frequency": "1.9"
+    },
+    {
+      "ad_id": "3303004",
+      "ad_name": "UGC Retargeting - Testimonial",
+      "date_start": "2026-12-03",
+      "date_stop": "2026-12-03",
+      "ctr": "2.94",
+      "cpc": "0.57",
+      "frequency": "2.1"
+    },
+    {
+      "ad_id": "3303004",
+      "ad_name": "UGC Retargeting - Testimonial",
+      "date_start": "2026-12-06",
+      "date_stop": "2026-12-06",
+      "ctr": "2.98",
+      "cpc": "0.56",
+      "frequency": "2.2"
+    },
+    {
+      "ad_id": "3303005",
+      "ad_name": "Discount Reminder",
+      "date_start": "2026-12-01",
+      "date_stop": "2026-12-01",
+      "ctr": "1.73",
+      "cpc": "0.55",
+      "frequency": "3.6"
+    },
+    {
+      "ad_id": "3303005",
+      "ad_name": "Discount Reminder",
+      "date_start": "2026-12-03",
+      "date_stop": "2026-12-03",
+      "ctr": "1.54",
+      "cpc": "0.58",
+      "frequency": "3.8"
+    },
+    {
+      "ad_id": "3303005",
+      "ad_name": "Discount Reminder",
+      "date_start": "2026-12-06",
+      "date_stop": "2026-12-06",
+      "ctr": "1.39",
+      "cpc": "0.6",
+      "frequency": "4.1"
+    }
+  ]
+}

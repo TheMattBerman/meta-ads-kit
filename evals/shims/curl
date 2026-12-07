@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""curl shim for offline evals.
+
+Serves recorded Graph responses from evals/fixtures/graph so the kit's live code
+paths run with no network and no spend. Rules:
+- Any host other than graph.invalid, or any request without a route, exits 99
+  ("SHIM: unmocked request").
+- `access_token=` in argv or the URL exits 97 and is logged (K1 regression guard).
+- Every request appends one JSONL record to $META_KIT_SHIM_LOG.
+
+Routes: JSON lists of {"method", "path", "params": {k: v|"*"}, "fixture", "status"}.
+Files in $META_KIT_SHIM_EXTRA_ROUTES (colon separated) are searched before the
+default routes.json. Best match = most specific route (exact param = 2, "*" = 1).
+"""
+import json
+import os
+import sys
+from urllib.parse import parse_qsl, urlsplit
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FIXTURES = os.path.normpath(os.path.join(HERE, "..", "fixtures", "graph"))
+NOARG = {"-s", "-S", "-sS", "-Ss", "-G", "-g", "-L", "-f", "--fail", "--fail-with-body", "--silent", "--show-error", "--get", "--globoff"}
+WITHARG = {"-X", "--request", "--data-urlencode", "-d", "--data", "-F", "--form", "-H", "--header", "-K", "--config", "-o", "--output", "-w", "--write-out"}
+
+
+def log(record):
+    path = os.environ.get("META_KIT_SHIM_LOG")
+    if path:
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, sort_keys=True) + "\n")
+
+
+def die(code, msg, record=None):
+    if record is not None:
+        record["exit"] = code
+        log(record)
+    sys.stderr.write("SHIM: " + msg + "\n")
+    sys.exit(code)
+
+
+def load_routes():
+    files = [f for f in os.environ.get("META_KIT_SHIM_EXTRA_ROUTES", "").split(":") if f]
+    files.append(os.path.join(FIXTURES, "routes.json"))
+    out = []
+    for f in files:
+        with open(f, encoding="utf-8") as fh:
+            out.append((os.path.dirname(os.path.abspath(f)), json.load(fh)))
+    return out
+
+
+def match(routes, method, path, params):
+    for base, table in routes:
+        best, best_score = None, -1
+        for r in table:
+            if r.get("method", "GET") != method or r["path"] != path:
+                continue
+            score, ok = 0, True
+            for k, v in r.get("params", {}).items():
+                if k not in params:
+                    ok = False
+                    break
+                if v == "*":
+                    score += 1
+                elif params[k] == v:
+                    score += 2
+                else:
+                    ok = False
+                    break
+            if ok and score > best_score:
+                best, best_score = r, score
+        if best is not None:
+            return base, best
+    return None, None
+
+
+def main(argv):
+    if "--version" in argv:
+        print("curl 8.5.0 (meta-ads-kit eval shim)")
+        return 0
+    opts, data, form, headers, url = {}, [], [], [], None
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in NOARG:
+            opts[a] = True
+            i += 1
+        elif a in WITHARG:
+            val = argv[i + 1] if i + 1 < len(argv) else ""
+            if a in ("--data-urlencode", "-d", "--data"):
+                data.append(val)
+            elif a in ("-F", "--form"):
+                form.append(val)
+            elif a in ("-H", "--header"):
+                headers.append(val)
+            else:
+                opts[a] = val
+            i += 2
+        elif a.startswith("-"):
+            die(96, "unsupported curl flag in shim: " + a)
+        else:
+            url = a
+            i += 1
+
+    if opts.get("-K") == "-" or opts.get("--config") == "-":
+        for line in sys.stdin.read().splitlines():
+            line = line.strip()
+            if line.startswith("header"):
+                val = line.split("=", 1)[1].strip()
+                if val.startswith('"') and val.endswith('"'):
+                    val = val[1:-1]
+                headers.append(val)
+
+    token = ""
+    for h in headers:
+        if h.lower().startswith("authorization: bearer "):
+            token = h.split(" ", 2)[2]
+    env_token = os.environ.get("ACCESS_TOKEN", "")
+    joined = "\n".join(argv)
+    token_in_argv = ("access_token=" in joined) or bool(env_token and env_token in joined) or bool(token and token in joined)
+    redacted = [a.replace(env_token, "REDACTED") if env_token else a for a in argv]
+
+    split = urlsplit(url or "")
+    method = opts.get("-X") or opts.get("--request") or ("GET" if opts.get("-G") or not (data or form) else "POST")
+    params = dict(parse_qsl(split.query, keep_blank_values=True))
+    for d in data:
+        if "=" in d:
+            k, v = d.split("=", 1)
+            params[k] = v
+    for f in form:
+        if "=" in f:
+            k, v = f.split("=", 1)
+            params[k] = v
+    record = {
+        "tool": "curl",
+        "argv": redacted,
+        "token_in_argv": token_in_argv,
+        "auth_header": bool(token),
+        "method": method,
+        "host": split.hostname,
+        "path": split.path,
+        "params": dict(sorted(params.items())),
+    }
+
+    if token_in_argv:
+        die(97, "access token found in curl argv/URL (must travel in an Authorization header)", record)
+    if split.hostname != "graph.invalid":
+        die(99, "unmocked request (host %s): %s %s" % (split.hostname, method, split.path), record)
+
+    base, route = match(load_routes(), method, split.path, params)
+    if route is None:
+        die(99, "unmocked request: %s %s %s" % (method, split.path, json.dumps(record["params"], sort_keys=True)), record)
+
+    with open(os.path.join(base, route["fixture"]), encoding="utf-8") as fh:
+        body = fh.read()
+    status = route.get("status")
+    if status is None:
+        try:
+            status = 400 if "error" in json.loads(body) else 200
+        except ValueError:
+            status = 200
+    record["fixture"] = route["fixture"]
+    record["status"] = status
+    record["exit"] = 0
+
+    fail = status >= 400 and (opts.get("--fail-with-body") or opts.get("-f") or opts.get("--fail"))
+    if not (status >= 400 and (opts.get("-f") or opts.get("--fail")) and not opts.get("--fail-with-body")):
+        out = opts.get("-o") or opts.get("--output")
+        if out:
+            with open(out, "w", encoding="utf-8") as fh:
+                fh.write(body)
+        else:
+            sys.stdout.write(body)
+    fmt = opts.get("-w") or opts.get("--write-out")
+    if fmt:
+        sys.stdout.write(fmt.replace("%{http_code}", str(status)))
+    if fail:
+        record["exit"] = 22
+        log(record)
+        return 22
+    log(record)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

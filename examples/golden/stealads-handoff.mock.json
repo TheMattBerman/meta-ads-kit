@@ -1,0 +1,95 @@
+{
+  "schema": "meta-ads-kit/stealads-handoff@1",
+  "generated_at": "<generated_at>",
+  "mode": "mock",
+  "status": "ready",
+  "account": {
+    "id": "act_123456789",
+    "name": "Mock Brand",
+    "currency": "USD"
+  },
+  "brand": {
+    "stealads_brand_id": null,
+    "name_hint": "My Brand"
+  },
+  "preset": "last_7d",
+  "refresh_needed": [
+    {
+      "ad_id": "3303003",
+      "ad_name": "Carousel - Pain Points",
+      "campaign_name": "Prospecting - Broad",
+      "reasons": [
+        "FATIGUED",
+        "BLEEDER",
+        "HIGH_FREQUENCY"
+      ],
+      "metrics": {
+        "spend": "501.08",
+        "ctr": "0.84",
+        "peak_ctr": "1.22",
+        "ctr_drop_pct": 31,
+        "frequency": "3.90",
+        "cpc": "0.95"
+      }
+    },
+    {
+      "ad_id": "3303005",
+      "ad_name": "Discount Reminder",
+      "campaign_name": "Retargeting - 30d",
+      "reasons": [
+        "BLEEDER",
+        "HIGH_FREQUENCY"
+      ],
+      "metrics": {
+        "spend": "218.65",
+        "ctr": "1.39",
+        "peak_ctr": "1.73",
+        "ctr_drop_pct": 20,
+        "frequency": "4.10",
+        "cpc": "0.60"
+      }
+    }
+  ],
+  "winners_to_learn_from": [
+    {
+      "ad_id": "3303004",
+      "ad_name": "UGC Retargeting - Testimonial",
+      "ctr": "2.98",
+      "cpc": "0.56"
+    },
+    {
+      "ad_id": "3303001",
+      "ad_name": "Video Hook - Founder Story",
+      "ctr": "1.85",
+      "cpc": "0.43"
+    },
+    {
+      "ad_id": "3303002",
+      "ad_name": "Static - Offer Stack",
+      "ctr": "1.08",
+      "cpc": "0.72"
+    }
+  ],
+  "research": {
+    "competitors": [],
+    "category_keywords": [],
+    "suggested_calls": [
+      "summarize_rival_ad_patterns",
+      "find_long_running_ads",
+      "list_new_competitor_ads"
+    ]
+  },
+  "campaign_handoff": {
+    "suggested_count": 2,
+    "available_sizes": [
+      "1:1",
+      "4:5",
+      "9:16"
+    ],
+    "suggested_size": "4:5",
+    "offer": null,
+    "prompt_draft": "Fresh image ads to replace 2 tired ads: Carousel - Pain Points (CTR fell from its peak, spend without results, audience seeing it too often); Discount Reminder (spend without results, audience seeing it too often). Keep what works in the current best performers: UGC Retargeting - Testimonial (CTR 2.98%); Video Hook - Founder Story (CTR 1.85%); Static - Offer Stack (CTR 1.08%). Use the brand product image as the hero. Do not invent offers, prices or discounts."
+  },
+  "return_path": "workspace/campaigns/creative-refresh-2026-12-07/stealads/",
+  "next_step": "Ask the user whether to source fresh creative from StealAds (agent-side, needs the StealAds connector)."
+}

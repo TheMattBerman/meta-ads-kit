@@ -1,0 +1,9 @@
+Overview
+========
+Preset: last_30d (mock: last_7d data)
+Spend (last_30d): $1640.25 | Spend (today): $252.40 | Currency: USD
+Active campaigns: 2 | Active ads: 5
+
+Campaign performance, last_30d (mock: last_7d data):
+- Prospecting - Broad: spend $1120.40, CTR 1.43%, CPC $0.52, conv 39, CPA $28.73, ROAS 2.40
+- Retargeting - 30d: spend $519.85, CTR 2.37%, CPC $0.50, conv 31, CPA $16.77, ROAS 4.10

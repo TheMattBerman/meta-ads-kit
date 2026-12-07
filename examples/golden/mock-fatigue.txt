@@ -1,0 +1,8 @@
+Fatigue: last_7d
+=======
+Rule: FATIGUED = CTR down >= 20% from peak with 3+ daily points; HIGH_FREQUENCY = frequency > 3.5; CPC_RISING = CPC up >= 15% vs first day
+- [FATIGUED] Carousel - Pain Points | CTR peak 1.22% -> 0.84% (-31.2%) | CPC +23% | freq 3.90 | 3 days
+- [HIGH_FREQUENCY] Discount Reminder | CTR peak 1.73% -> 1.39% (-19.7%) | CPC +9% | freq 4.10 | 3 days
+- [OK] Static - Offer Stack | CTR peak 1.32% -> 1.08% (-18.2%) | CPC +11% | freq 3.10 | 3 days
+- [OK] Video Hook - Founder Story | CTR peak 2.01% -> 1.85% (-8.0%) | CPC +5% | freq 2.70 | 3 days
+- [OK] UGC Retargeting - Testimonial | CTR peak 2.98% -> 2.98% (no drop) | CPC -5% | freq 2.20 | 3 days

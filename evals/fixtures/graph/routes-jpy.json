@@ -1,0 +1,14 @@
+[
+  {
+    "method": "GET",
+    "path": "/v27.0/act_123",
+    "params": {},
+    "fixture": "account-jpy.json"
+  },
+  {
+    "method": "GET",
+    "path": "/v27.0/act_123/campaigns",
+    "params": {},
+    "fixture": "campaigns-jpy.json"
+  }
+]
