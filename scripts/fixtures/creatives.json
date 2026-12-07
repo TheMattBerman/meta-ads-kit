@@ -1,0 +1,7 @@
+{
+  "3303001": {"id": "3303001", "name": "Video Hook - Founder Story", "creative": {"id": "4404001", "title": "Built by a founder who was tired of waiting", "body": "I spent 3 years fixing this for myself. Now it's yours.", "call_to_action_type": "SHOP_NOW"}},
+  "3303002": {"id": "3303002", "name": "Static - Offer Stack", "creative": {"id": "4404002", "object_story_spec": {"link_data": {"name": "Everything you need in one box", "message": "Starter kit, refills and the guide. One order.", "call_to_action": {"type": "SHOP_NOW"}}}}},
+  "3303003": {"id": "3303003", "name": "Carousel - Pain Points", "creative": {"id": "4404003", "title": "Still doing it the hard way?", "body": "Five signs your routine is costing you time.", "call_to_action_type": "LEARN_MORE"}},
+  "3303004": {"id": "3303004", "name": "UGC Retargeting - Testimonial", "creative": {"id": "4404004", "asset_feed_spec": {"titles": [{"text": "\"I wish I'd found this sooner\""}, {"text": "4.8 stars from 2,000+ reviews"}], "bodies": [{"text": "Real customers, real routines. See why they switched."}], "call_to_action_types": ["SHOP_NOW"]}}},
+  "3303005": {"id": "3303005", "name": "Discount Reminder", "creative": {"id": "4404005", "title": "Your cart is waiting", "body": "Come back and finish your order.", "call_to_action_type": "SHOP_NOW"}}
+}

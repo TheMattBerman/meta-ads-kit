@@ -1,47 +1,54 @@
 {
+  "schema": "meta-ads-kit/insights@2",
+  "preset": "last_7d",
+  "mock_note": null,
+  "truncated": false,
   "account_summary": {
     "account_id": "act_123456789",
+    "account_name": "Mock Brand",
     "currency": "USD",
-    "spend_7d": "1640.25",
-    "spend_today": "241.10",
+    "spend_period": "1640.25",
+    "spend_today": "252.40",
     "daily_budget_target": "230.00",
+    "lifetime_budget_campaigns": 0,
     "active_campaigns": 2,
     "active_ads": 5
   },
+  "campaigns": [
+    {"id": "1201001", "name": "Prospecting - Broad", "status": "ACTIVE", "effective_status": "ACTIVE", "objective": "OUTCOME_SALES", "daily_budget": "150.00", "lifetime_budget": null},
+    {"id": "1201002", "name": "Retargeting - 30d", "status": "ACTIVE", "effective_status": "ACTIVE", "objective": "OUTCOME_SALES", "daily_budget": "80.00", "lifetime_budget": null},
+    {"id": "1201003", "name": "UGC Test Cell", "status": "PAUSED", "effective_status": "PAUSED", "objective": "OUTCOME_TRAFFIC", "daily_budget": "40.00", "lifetime_budget": null}
+  ],
   "campaign_insights": [
-    {"campaign_id": "1201001", "campaign_name": "Prospecting - Broad", "spend": "1120.40", "impressions": "149920", "clicks": "2148", "ctr": "1.43", "cpc": "0.52"},
-    {"campaign_id": "1201002", "campaign_name": "Retargeting - 30d", "spend": "519.85", "impressions": "44120", "clicks": "1048", "ctr": "2.37", "cpc": "0.50"}
+    {"campaign_id": "1201001", "campaign_name": "Prospecting - Broad", "spend": "1120.40", "impressions": "149920", "clicks": "2148", "ctr": "1.43", "cpc": "0.52", "conversions": "39", "cpa": "28.73", "roas": "2.40"},
+    {"campaign_id": "1201002", "campaign_name": "Retargeting - 30d", "spend": "519.85", "impressions": "44120", "clicks": "1048", "ctr": "2.37", "cpc": "0.50", "conversions": "31", "cpa": "16.77", "roas": "4.10"}
   ],
   "ad_insights": [
-    {"ad_id": "3303001", "ad_name": "Video Hook - Founder Story", "campaign_name": "Prospecting - Broad", "spend": "330.22", "impressions": "41000", "clicks": "760", "ctr": "1.85", "cpc": "0.43", "frequency": "2.7"},
-    {"ad_id": "3303002", "ad_name": "Static - Offer Stack", "campaign_name": "Prospecting - Broad", "spend": "289.10", "impressions": "37200", "clicks": "402", "ctr": "1.08", "cpc": "0.72", "frequency": "3.1"},
-    {"ad_id": "3303003", "ad_name": "Carousel - Pain Points", "campaign_name": "Prospecting - Broad", "spend": "501.08", "impressions": "62400", "clicks": "525", "ctr": "0.84", "cpc": "0.95", "frequency": "3.9"},
-    {"ad_id": "3303004", "ad_name": "UGC Retargeting - Testimonial", "campaign_name": "Retargeting - 30d", "spend": "301.20", "impressions": "18110", "clicks": "540", "ctr": "2.98", "cpc": "0.56", "frequency": "2.2"},
-    {"ad_id": "3303005", "ad_name": "Discount Reminder", "campaign_name": "Retargeting - 30d", "spend": "218.65", "impressions": "26010", "clicks": "362", "ctr": "1.39", "cpc": "0.60", "frequency": "4.1"}
+    {"ad_id": "3303001", "ad_name": "Video Hook - Founder Story", "campaign_name": "Prospecting - Broad", "spend": "330.22", "impressions": "41000", "clicks": "760", "ctr": "1.85", "cpc": "0.43", "frequency": "2.70", "conversions": "22", "cpa": "15.01", "roas": "3.90"},
+    {"ad_id": "3303002", "ad_name": "Static - Offer Stack", "campaign_name": "Prospecting - Broad", "spend": "289.10", "impressions": "37200", "clicks": "402", "ctr": "1.08", "cpc": "0.72", "frequency": "3.10", "conversions": "9", "cpa": "32.12", "roas": "1.80"},
+    {"ad_id": "3303003", "ad_name": "Carousel - Pain Points", "campaign_name": "Prospecting - Broad", "spend": "501.08", "impressions": "62400", "clicks": "525", "ctr": "0.84", "cpc": "0.95", "frequency": "3.90", "conversions": "8", "cpa": "62.64", "roas": "0.90"},
+    {"ad_id": "3303004", "ad_name": "UGC Retargeting - Testimonial", "campaign_name": "Retargeting - 30d", "spend": "301.20", "impressions": "18110", "clicks": "540", "ctr": "2.98", "cpc": "0.56", "frequency": "2.20", "conversions": "21", "cpa": "14.34", "roas": "4.60"},
+    {"ad_id": "3303005", "ad_name": "Discount Reminder", "campaign_name": "Retargeting - 30d", "spend": "218.65", "impressions": "26010", "clicks": "362", "ctr": "1.39", "cpc": "0.60", "frequency": "4.10", "conversions": "10", "cpa": "21.87", "roas": "3.40"}
   ],
   "ad_daily": [
-    {"ad_id": "3303001", "ad_name": "Video Hook - Founder Story", "date_start": "2026-04-24", "ctr": "2.01", "cpc": "0.41", "frequency": "2.2"},
-    {"ad_id": "3303001", "ad_name": "Video Hook - Founder Story", "date_start": "2026-04-27", "ctr": "1.92", "cpc": "0.42", "frequency": "2.4"},
-    {"ad_id": "3303001", "ad_name": "Video Hook - Founder Story", "date_start": "2026-04-30", "ctr": "1.85", "cpc": "0.43", "frequency": "2.7"},
-
-    {"ad_id": "3303002", "ad_name": "Static - Offer Stack", "date_start": "2026-04-24", "ctr": "1.32", "cpc": "0.65", "frequency": "2.6"},
-    {"ad_id": "3303002", "ad_name": "Static - Offer Stack", "date_start": "2026-04-27", "ctr": "1.18", "cpc": "0.69", "frequency": "2.8"},
-    {"ad_id": "3303002", "ad_name": "Static - Offer Stack", "date_start": "2026-04-30", "ctr": "1.08", "cpc": "0.72", "frequency": "3.1"},
-
-    {"ad_id": "3303003", "ad_name": "Carousel - Pain Points", "date_start": "2026-04-24", "ctr": "1.22", "cpc": "0.77", "frequency": "3.2"},
-    {"ad_id": "3303003", "ad_name": "Carousel - Pain Points", "date_start": "2026-04-27", "ctr": "0.97", "cpc": "0.88", "frequency": "3.5"},
-    {"ad_id": "3303003", "ad_name": "Carousel - Pain Points", "date_start": "2026-04-30", "ctr": "0.84", "cpc": "0.95", "frequency": "3.9"},
-
-    {"ad_id": "3303004", "ad_name": "UGC Retargeting - Testimonial", "date_start": "2026-04-24", "ctr": "2.85", "cpc": "0.59", "frequency": "1.9"},
-    {"ad_id": "3303004", "ad_name": "UGC Retargeting - Testimonial", "date_start": "2026-04-27", "ctr": "2.94", "cpc": "0.57", "frequency": "2.1"},
-    {"ad_id": "3303004", "ad_name": "UGC Retargeting - Testimonial", "date_start": "2026-04-30", "ctr": "2.98", "cpc": "0.56", "frequency": "2.2"},
-
-    {"ad_id": "3303005", "ad_name": "Discount Reminder", "date_start": "2026-04-24", "ctr": "1.73", "cpc": "0.55", "frequency": "3.6"},
-    {"ad_id": "3303005", "ad_name": "Discount Reminder", "date_start": "2026-04-27", "ctr": "1.54", "cpc": "0.58", "frequency": "3.8"},
-    {"ad_id": "3303005", "ad_name": "Discount Reminder", "date_start": "2026-04-30", "ctr": "1.39", "cpc": "0.60", "frequency": "4.1"}
+    {"ad_id": "3303001", "ad_name": "Video Hook - Founder Story", "date_start": "2026-12-01", "ctr": "2.01", "cpc": "0.41", "frequency": "2.20"},
+    {"ad_id": "3303001", "ad_name": "Video Hook - Founder Story", "date_start": "2026-12-03", "ctr": "1.92", "cpc": "0.42", "frequency": "2.40"},
+    {"ad_id": "3303001", "ad_name": "Video Hook - Founder Story", "date_start": "2026-12-06", "ctr": "1.85", "cpc": "0.43", "frequency": "2.70"},
+    {"ad_id": "3303002", "ad_name": "Static - Offer Stack", "date_start": "2026-12-01", "ctr": "1.32", "cpc": "0.65", "frequency": "2.60"},
+    {"ad_id": "3303002", "ad_name": "Static - Offer Stack", "date_start": "2026-12-03", "ctr": "1.18", "cpc": "0.69", "frequency": "2.80"},
+    {"ad_id": "3303002", "ad_name": "Static - Offer Stack", "date_start": "2026-12-06", "ctr": "1.08", "cpc": "0.72", "frequency": "3.10"},
+    {"ad_id": "3303003", "ad_name": "Carousel - Pain Points", "date_start": "2026-12-01", "ctr": "1.22", "cpc": "0.77", "frequency": "3.20"},
+    {"ad_id": "3303003", "ad_name": "Carousel - Pain Points", "date_start": "2026-12-03", "ctr": "0.97", "cpc": "0.88", "frequency": "3.50"},
+    {"ad_id": "3303003", "ad_name": "Carousel - Pain Points", "date_start": "2026-12-06", "ctr": "0.84", "cpc": "0.95", "frequency": "3.90"},
+    {"ad_id": "3303004", "ad_name": "UGC Retargeting - Testimonial", "date_start": "2026-12-01", "ctr": "2.85", "cpc": "0.59", "frequency": "1.90"},
+    {"ad_id": "3303004", "ad_name": "UGC Retargeting - Testimonial", "date_start": "2026-12-03", "ctr": "2.94", "cpc": "0.57", "frequency": "2.10"},
+    {"ad_id": "3303004", "ad_name": "UGC Retargeting - Testimonial", "date_start": "2026-12-06", "ctr": "2.98", "cpc": "0.56", "frequency": "2.20"},
+    {"ad_id": "3303005", "ad_name": "Discount Reminder", "date_start": "2026-12-01", "ctr": "1.73", "cpc": "0.55", "frequency": "3.60"},
+    {"ad_id": "3303005", "ad_name": "Discount Reminder", "date_start": "2026-12-03", "ctr": "1.54", "cpc": "0.58", "frequency": "3.80"},
+    {"ad_id": "3303005", "ad_name": "Discount Reminder", "date_start": "2026-12-06", "ctr": "1.39", "cpc": "0.60", "frequency": "4.10"}
   ],
   "today_campaign_spend": [
-    {"campaign_id": "1201001", "campaign_name": "Prospecting - Broad", "spend_today": "162.30"},
-    {"campaign_id": "1201002", "campaign_name": "Retargeting - 30d", "spend_today": "78.80"}
+    {"campaign_id": "1201001", "campaign_name": "Prospecting - Broad", "spend_today": "170.10"},
+    {"campaign_id": "1201002", "campaign_name": "Retargeting - 30d", "spend_today": "82.30"}
   ]
 }

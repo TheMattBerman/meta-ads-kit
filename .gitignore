@@ -1,11 +1,14 @@
 .env
-.env.*.local
+.env.*
+!.env.example
 ad-config.json
 workspace/
 memory/
 output/
 local/
+examples/golden/*.tmp
 *.token
 *.secrets
 node_modules/
+__pycache__/
 .DS_Store

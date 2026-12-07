@@ -1,181 +1,135 @@
 #!/usr/bin/env bash
 
 # Live adapter: turns raw Meta Marketing API (Graph) responses into the kit's
-# internal report schema (the same shape as scripts/fixtures/insights.last_7d.json).
+# internal report schema (meta-ads-kit/insights@2, the same shape as
+# scripts/fixtures/insights.last_7d.json).
 #
-# Why the Graph API and not the official `meta` CLI here:
-# the official Ads CLI exposes only account-level `insights get` (no --level),
-# so it cannot return per-campaign or per-ad breakdowns in one call. Winners,
-# bleeders, pacing-by-campaign and fatigue are all level-based. The Graph API
-# (same ACCESS_TOKEN the CLI uses) returns level=campaign / level=ad in a single
-# call, which is the only thing that scales past a handful of ads.
+# Why Graph and not the official `meta` CLI for reads: the Ads CLI's
+# `insights get` is account-level only (no --level), so it cannot return
+# per-campaign or per-ad rows. Winners, bleeders, pacing-by-campaign and fatigue
+# all need them. Graph is the ONLY read backend for reports (one auth path, one
+# mock seam: mk_graph_request in graph.sh). The official CLI is used for doctor
+# diagnostics and as the propose/apply mutation executor.
 #
-# The transform (mk_assemble_insights) is a PURE jq function over recorded raw
-# responses, so it is unit-testable offline. The fetch layer (mk_build_live_insights)
-# is the only part that touches the network.
+# mk_assemble_insights is a PURE jq transform over a raw bundle, unit-testable
+# offline. mk_fetch_bundle is the only part that touches the network.
 
-GRAPH_API_VERSION="${GRAPH_API_VERSION:-v21.0}"
-GRAPH_API_BASE="${GRAPH_API_BASE:-https://graph.facebook.com}"
-
-# mk_graph_get <edge> <key=value>...
-# Returns the raw JSON body for GET {base}/{version}/{account}/{edge}?...
-# Follows .paging.next up to a bounded number of pages and merges .data arrays.
-mk_graph_get() {
-  local edge="$1"; shift
-  local account token body merged pages next
-  account="$(mk_normalize_account "${AD_ACCOUNT_ID:-${META_AD_ACCOUNT:-}}")"
-  token="${ACCESS_TOKEN:-${META_SYSTEM_USER_ACCESS_TOKEN:-}}"
-
-  local curl_args=(-sG "${GRAPH_API_BASE}/${GRAPH_API_VERSION}/${account}/${edge}"
-    --data-urlencode "access_token=${token}")
-  local kv
-  for kv in "$@"; do
-    curl_args+=(--data-urlencode "$kv")
-  done
-
-  body="$(curl "${curl_args[@]}" 2>/dev/null)"
-
-  # If there is no pagination, return the body unchanged so single-object
-  # responses (e.g. the account node) pass through untouched.
-  next="$(jq -r '.paging.next // empty' <<<"$body" 2>/dev/null)"
-  if [[ -z "$next" ]]; then
-    printf '%s\n' "$body"
-    return 0
-  fi
-
-  merged="$body"
-  pages=1
-  while [[ -n "$next" && "$pages" -lt 25 ]]; do
-    body="$(curl -s "$next" 2>/dev/null)"
-    merged="$(jq -s '{data: ((.[0].data // []) + (.[1].data // []))}' \
-      <(printf '%s' "$merged") <(printf '%s' "$body") 2>/dev/null)"
-    next="$(jq -r '.paging.next // empty' <<<"$body" 2>/dev/null)"
-    pages=$((pages + 1))
-  done
-  printf '%s\n' "$merged"
-}
-
-# mk_assemble_insights  (reads a combined raw bundle on stdin)
-# Input: one JSON object keyed by raw Graph responses:
-#   {acct_meta, acct_7d, acct_today, camp_7d, camp_today, ad_7d, ad_daily, campaigns, adsets}
-# Output: the kit's internal insights schema.
-# PURE: jq only, no network — this is the unit-tested seam.
+# mk_assemble_insights PRESET CONVERSION_EVENT  (reads a raw bundle on stdin)
+# Raw bundle keys: acct_meta, acct_period, acct_today, camp_period, camp_today,
+#                  ad_period, ad_daily, campaigns, adsets, ads_active, truncated
 mk_assemble_insights() {
-  jq '
-    def num: (try (tostring|tonumber) catch 0);
-    def r2: (. as $n | ($n|num) * 100 | round / 100);
-    def cents_to_dollars: (num / 100);
+  local preset="${1:-last_7d}" conv_event="${2:-offsite_conversion.fb_pixel_purchase}"
+  jq --arg preset "$preset" --arg ev "$conv_event" --argjson zero "$(mk_zero_decimal_json)" "$(cat "$META_KIT_LIB_DIR/analysis.jq")"'
+    def action_value($list): ($list // []) | map(select(.action_type == $ev)) | (.[0].value // null);
+    def roas_value: (.purchase_roas // []) as $r
+      | (($r | map(select(.action_type == $ev or .action_type == "omni_purchase")) | .[0].value) // ($r[0].value) // null);
+    def metric2: if . == null then "0.00" else fixed(2) end;
+    def conv_fields:
+      (action_value(.actions)) as $c
+      | (action_value(.cost_per_action_type)) as $cpa
+      | { conversions: (if $c == null then null else ($c|num|tostring) end),
+          cpa: (if $cpa == null then null else ($cpa|fixed(2)) end),
+          roas: (roas_value | if . == null then null else fixed(2) end) };
 
     .acct_meta as $meta
-    | .acct_7d as $a7
-    | .acct_today as $at
-    | .camp_7d as $c7
-    | .camp_today as $ct
-    | .ad_7d as $a
-    | .ad_daily as $ad
-    | .campaigns as $camps
-    | .adsets as $adsets
-
-    | ( [ ($camps.data // [])[] | select(.effective_status == "ACTIVE") | (.daily_budget // "0" | cents_to_dollars) ] | add // 0 ) as $camp_budget
-    | ( [ ($adsets.data // [])[] | select(.effective_status == "ACTIVE") | (.daily_budget // "0" | cents_to_dollars) ] | add // 0 ) as $adset_budget
-
+    | ($meta.currency // (.acct_period.data[0].account_currency) // "USD") as $cur
+    | (if ($zero | index($cur)) then 1 else 100 end) as $factor
+    | (if $factor == 1 then 0 else 2 end) as $dp
+    | def spendfmt: fixed($dp);
+    def budget: if . == null or . == "" or (num) == 0 then null else (num / $factor | fixed($dp)) end;
+    [ (.campaigns.data // [])[] | {
+        id: (.id // ""), name: (.name // "(unknown)"),
+        status: (.status // .effective_status // "UNKNOWN"),
+        effective_status: (.effective_status // .status // "UNKNOWN"),
+        objective: (.objective // null),
+        daily_budget: (.daily_budget | budget),
+        lifetime_budget: (.lifetime_budget | budget) } ] as $camps
+    | [ (.adsets.data // [])[] | {
+        id: (.id // ""), effective_status: (.effective_status // "UNKNOWN"),
+        daily_budget: (.daily_budget | budget),
+        lifetime_budget: (.lifetime_budget | budget) } ] as $adsets
+    | ([ ($camps + $adsets)[] | select(.effective_status == "ACTIVE" and .daily_budget != null) | (.daily_budget|num) ] | add // 0) as $daily
+    | ([ ($camps + $adsets)[] | select(.effective_status == "ACTIVE" and .daily_budget == null and .lifetime_budget != null) ] | length) as $lifetime
     | {
+        schema: "meta-ads-kit/insights@2",
+        preset: $preset,
+        mock_note: null,
+        truncated: (.truncated // false),
         account_summary: {
           account_id: ($meta.id // ""),
-          currency: ($meta.currency // ($a7.data[0].account_currency // "USD")),
-          spend_7d: (($a7.data[0].spend // "0") | num | tostring),
-          spend_today: (($at.data[0].spend // "0") | num | tostring),
-          daily_budget_target: (($camp_budget + $adset_budget) | tostring),
-          active_campaigns: ( [ ($camps.data // [])[] | select(.effective_status == "ACTIVE") ] | length ),
-          active_ads: ( ($a.data // []) | length )
+          account_name: ($meta.name // null),
+          currency: $cur,
+          spend_period: ((.acct_period.data[0].spend // "0") | fixed($dp)),
+          spend_today: ((.acct_today.data[0].spend // "0") | fixed($dp)),
+          daily_budget_target: ($daily | fixed($dp)),
+          lifetime_budget_campaigns: $lifetime,
+          active_campaigns: ([ $camps[] | select(.effective_status == "ACTIVE") ] | length),
+          active_ads: (.ads_active.summary.total_count // 0)
         },
-        campaign_insights: [
-          ($c7.data // [])[] | {
-            campaign_id: (.campaign_id // ""),
-            campaign_name: (.campaign_name // "(unknown)"),
-            spend: ((.spend // "0") | num | tostring),
-            ctr: ((.ctr // "0") | r2 | tostring),
-            cpc: ((.cpc // "0") | r2 | tostring)
-          }
-        ],
-        ad_insights: [
-          ($a.data // [])[] | {
-            ad_id: (.ad_id // ""),
-            ad_name: (.ad_name // "(unknown)"),
-            spend: ((.spend // "0") | num | tostring),
-            ctr: ((.ctr // "0") | r2 | tostring),
-            cpc: ((.cpc // "0") | r2 | tostring),
-            frequency: ((.frequency // "0") | r2 | tostring)
-          }
-        ],
-        ad_daily: [
-          ($ad.data // [])[] | {
-            ad_id: (.ad_id // ""),
-            ad_name: (.ad_name // "(unknown)"),
+        campaigns: $camps,
+        campaign_insights: [ (.camp_period.data // [])[] | {
+            campaign_id: (.campaign_id // ""), campaign_name: (.campaign_name // "(unknown)"),
+            spend: (.spend | spendfmt), impressions: ((.impressions // "0")|num|tostring),
+            clicks: ((.clicks // "0")|num|tostring),
+            ctr: (.ctr | metric2), cpc: (.cpc | metric2) } + conv_fields ],
+        ad_insights: [ (.ad_period.data // [])[] | {
+            ad_id: (.ad_id // ""), ad_name: (.ad_name // "(unknown)"),
+            campaign_name: (.campaign_name // null),
+            spend: (.spend | spendfmt), impressions: ((.impressions // "0")|num|tostring),
+            clicks: ((.clicks // "0")|num|tostring),
+            ctr: (.ctr | metric2), cpc: (.cpc | metric2),
+            frequency: (.frequency | metric2) } + conv_fields ],
+        ad_daily: ([ (.ad_daily.data // [])[] | {
+            ad_id: (.ad_id // ""), ad_name: (.ad_name // "(unknown)"),
             date_start: (.date_start // ""),
-            ctr: ((.ctr // "0") | r2 | tostring),
-            frequency: ((.frequency // "0") | r2 | tostring)
-          }
-        ],
-        today_campaign_spend: [
-          ($ct.data // [])[] | {
-            campaign_id: (.campaign_id // ""),
-            campaign_name: (.campaign_name // "(unknown)"),
-            spend_today: ((.spend // "0") | num | tostring)
-          }
-        ]
+            ctr: (.ctr | metric2), cpc: (.cpc | metric2), frequency: (.frequency | metric2) } ]
+          | sort_by(.ad_id, .date_start)),
+        today_campaign_spend: [ (.camp_today.data // [])[] | {
+            campaign_id: (.campaign_id // ""), campaign_name: (.campaign_name // "(unknown)"),
+            spend_today: (.spend | spendfmt) } ]
       }
   '
 }
 
-# mk_normalize_campaigns  (reads raw `meta ads campaign list` array on stdin)
-# Output: { data: [ {id, name, status} ] } — the shape report_campaigns expects.
-mk_normalize_campaigns() {
-  jq '{ data: [ .[] | { id: .id, name: .name, status: (.status // .effective_status // "UNKNOWN") } ] }'
-}
+# mk_fetch_bundle PRESET  (network, via mk_graph_request only)
+# Prints the raw bundle JSON. Pacing always uses date_preset=today; everything
+# else uses PRESET. Returns non-zero on the first Graph error (no partial data).
+mk_fetch_bundle() {
+  local preset="$1"
+  local account
+  account="$(mk_account)"
+  local conv_fields="actions,cost_per_action_type,purchase_roas"
+  local acct_meta acct_period acct_today camp_period camp_today ad_period ad_daily campaigns adsets ads_active
 
-# mk_build_live_insights  (network)
-# Fetches the raw Graph responses for the account and assembles the internal
-# schema. Memoized per process+account so daily-check does not refetch 5x.
-mk_build_live_insights() {
-  local account cache
-  account="$(mk_normalize_account "${AD_ACCOUNT_ID:-${META_AD_ACCOUNT:-}}")"
-  cache="${TMPDIR:-/tmp}/meta-kit-insights-${account}-$$.json"
+  acct_meta="$(mk_graph_request GET "$account" "fields=id,name,currency")" || return 3
+  acct_period="$(mk_graph_request GET "$account/insights" "date_preset=$preset" "fields=spend,account_currency")" || return 3
+  acct_today="$(mk_graph_request GET "$account/insights" "date_preset=today" "fields=spend")" || return 3
+  camp_period="$(mk_graph_request GET "$account/insights" "level=campaign" "date_preset=$preset" \
+    "fields=campaign_id,campaign_name,spend,impressions,clicks,ctr,cpc,$conv_fields" "limit=200")" || return 3
+  camp_today="$(mk_graph_request GET "$account/insights" "level=campaign" "date_preset=today" \
+    "fields=campaign_id,campaign_name,spend" "limit=200")" || return 3
+  ad_period="$(mk_graph_request GET "$account/insights" "level=ad" "date_preset=$preset" \
+    "fields=ad_id,ad_name,campaign_name,spend,impressions,clicks,ctr,cpc,frequency,$conv_fields" "limit=500")" || return 3
+  ad_daily="$(mk_graph_request GET "$account/insights" "level=ad" "date_preset=$preset" "time_increment=1" \
+    "fields=ad_id,ad_name,ctr,cpc,frequency" "limit=500")" || return 3
+  campaigns="$(mk_graph_request GET "$account/campaigns" \
+    "fields=id,name,status,effective_status,daily_budget,lifetime_budget,objective" "limit=500")" || return 3
+  adsets="$(mk_graph_request GET "$account/adsets" \
+    "fields=id,effective_status,daily_budget,lifetime_budget" "limit=500")" || return 3
+  ads_active="$(mk_graph_request GET "$account/ads" 'effective_status=["ACTIVE"]' "summary=total_count" "limit=0")" || return 3
 
-  if [[ -f "$cache" ]]; then
-    cat "$cache"
-    return 0
-  fi
+  local truncated=false
+  if mk_graph_was_truncated; then truncated=true; fi
 
-  local acct_meta acct_7d acct_today camp_7d camp_today ad_7d ad_daily campaigns adsets bundle
-  # Account node (currency); not an edge, so call it directly rather than via mk_graph_get.
-  acct_meta="$(curl -sG "${GRAPH_API_BASE}/${GRAPH_API_VERSION}/${account}" \
-    --data-urlencode "access_token=${ACCESS_TOKEN:-${META_SYSTEM_USER_ACCESS_TOKEN:-}}" \
-    --data-urlencode "fields=currency,name" 2>/dev/null)"
-  acct_7d="$(mk_graph_get insights "date_preset=last_7d" "fields=spend,account_currency")"
-  acct_today="$(mk_graph_get insights "date_preset=today" "fields=spend")"
-  camp_7d="$(mk_graph_get insights "level=campaign" "date_preset=last_7d" "fields=campaign_id,campaign_name,spend,ctr,cpc" "limit=200")"
-  camp_today="$(mk_graph_get insights "level=campaign" "date_preset=today" "fields=campaign_id,campaign_name,spend" "limit=200")"
-  ad_7d="$(mk_graph_get insights "level=ad" "date_preset=last_7d" "fields=ad_id,ad_name,spend,ctr,cpc,frequency" "limit=500")"
-  ad_daily="$(mk_graph_get insights "level=ad" "date_preset=last_7d" "time_increment=1" "fields=ad_id,ad_name,ctr,frequency" "limit=500")"
-  campaigns="$(mk_graph_get campaigns "fields=effective_status,daily_budget" "limit=500")"
-  adsets="$(mk_graph_get adsets "fields=effective_status,daily_budget" "limit=500")"
-
-  # NB: do not use "${var:-{}}" as a default here — bash parses the first "}"
-  # as the end of the expansion and appends the trailing "}" literally,
-  # corrupting otherwise-valid JSON. Use a named empty-object default.
-  local empty='{}'
-  bundle="$(jq -n \
-    --argjson acct_meta "${acct_meta:-$empty}" \
-    --argjson acct_7d "${acct_7d:-$empty}" \
-    --argjson acct_today "${acct_today:-$empty}" \
-    --argjson camp_7d "${camp_7d:-$empty}" \
-    --argjson camp_today "${camp_today:-$empty}" \
-    --argjson ad_7d "${ad_7d:-$empty}" \
-    --argjson ad_daily "${ad_daily:-$empty}" \
-    --argjson campaigns "${campaigns:-$empty}" \
-    --argjson adsets "${adsets:-$empty}" \
-    '{acct_meta:$acct_meta, acct_7d:$acct_7d, acct_today:$acct_today, camp_7d:$camp_7d, camp_today:$camp_today, ad_7d:$ad_7d, ad_daily:$ad_daily, campaigns:$campaigns, adsets:$adsets}')"
-
-  printf '%s' "$bundle" | mk_assemble_insights | tee "$cache"
+  jq -n \
+    --argjson acct_meta "$acct_meta" --argjson acct_period "$acct_period" \
+    --argjson acct_today "$acct_today" --argjson camp_period "$camp_period" \
+    --argjson camp_today "$camp_today" --argjson ad_period "$ad_period" \
+    --argjson ad_daily "$ad_daily" --argjson campaigns "$campaigns" \
+    --argjson adsets "$adsets" --argjson ads_active "$ads_active" \
+    --argjson truncated "$truncated" \
+    '{acct_meta:$acct_meta, acct_period:$acct_period, acct_today:$acct_today,
+      camp_period:$camp_period, camp_today:$camp_today, ad_period:$ad_period,
+      ad_daily:$ad_daily, campaigns:$campaigns, adsets:$adsets,
+      ads_active:$ads_active, truncated:$truncated}'
 }
