@@ -1,22 +1,14 @@
 ---
 name: ad-copy-generator
-description: "Generate high-converting Meta ad copy matched to specific image creatives. Analyzes visuals, writes copy that reinforces the image, cross-references account performance data through the official Ads CLI adapter when available, and outputs payload-ready variants."
-metadata:
-  openclaw:
-    emoji: "✍️"
-    user-invocable: true
-    homepage: https://github.com/TheMattBerman/meta-ads-kit
-    requires:
-      env:
-        - ACCESS_TOKEN
-        - AD_ACCOUNT_ID
+description: "Write Meta ad copy matched to each image creative, in the brand's voice, informed by the copy of the account's current winners. Use when the user needs headlines, primary text or descriptions for new or refreshed ads. Writes drafts only; nothing is published. Launching the ad is a separate ad-upload proposal the user must approve."
+compatibility: "Part of meta-ads-kit. Works standalone; reading winners needs ACCESS_TOKEN and AD_ACCOUNT_ID (or mock mode)."
 ---
 
 # Ad Copy Generator
 
 Write Meta ad copy that's matched to the actual image creative — not generic copy pasted across every ad. Each image gets copy that reinforces its specific message, written in the brand's voice, informed by what's already working in the account.
 
-Read `workspace/brand/` per the _vibe-system protocol if available.
+`KIT` is the meta-ads-kit root. If `workspace/brand/` exists in the user's project, read it as described below; otherwise ask inline.
 
 ---
 
@@ -49,25 +41,17 @@ Before writing, check for existing copy:
 
 ### Step 1: Pull What's Already Working
 
-Before writing a single word, look at the account. What copy is converting?
+Before writing a single word, look at the account. Which ads win, and what do they say?
 
 ```bash
-# Top performers by CTR — last 30 days through official Ads CLI
-meta --output json --no-input ads insights get \
-  --date-preset last_30d \
-  --fields spend,impressions,clicks,ctr,cpc,reach \
-  --sort ctr_descending \
-  --limit 20
+# Winners over the last 30 days (ad level, bleeders excluded)
+"$KIT/run.sh" winners --preset last_30d --output json
+
+# Their copy: headline, primary text, description, CTA, link
+"$KIT/run.sh" creative-copy --ad-ids <ad_id>,<ad_id>,<ad_id>
 ```
 
-For creative details, prefer official CLI resources where supported:
-
-```bash
-meta --output json --no-input ads ad get AD_ID
-meta --output json --no-input ads creative get CREATIVE_ID
-```
-
-If official CLI does not expose a needed creative field yet, use direct Graph API only as an explicit fallback.
+Take the `ad_id`s of the top 3-5 rows from the first command and pass them to the second. In mock mode both commands use fixtures. If the account has no winners yet, say so and skip to Step 2.
 
 **Extract patterns:**
 - Headline length and structure (questions? numbers? commands?)
@@ -298,12 +282,12 @@ If the user provides images and says "write copy for these" without specifying a
 
 ## Integration
 
-This skill connects to the Meta Ads Copilot ecosystem:
+How this skill connects to the rest of the kit:
 
 - **Upstream:** `ad-creative-monitor` detects fatigue → triggers copy refresh
-- **Downstream:** Copy output feeds into Meta Graph API ad creation/update
+- **Downstream:** copy feeds `ad-upload` (`propose create-ad`, always PAUSED)
 - **Learnings loop:** Track which copy patterns win, append to `workspace/brand/learnings.md`
 
 **Saved:** `workspace/campaigns/{name}/ads/` + `workspace/brand/assets.md`
 
-**Next up:** Push copy to Meta via Graph API (`ad-upload` skill) or review in Ads Manager manually.
+**Next:** to launch, hand the copy and image to `skills/ad-upload/SKILL.md` (propose a PAUSED ad, get the user's yes, then apply), or paste it into Ads Manager.

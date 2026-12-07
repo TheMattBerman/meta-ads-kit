@@ -13,7 +13,7 @@ case "$CMD" in
     exec "$ROOT_DIR/scripts/meta-kit.sh" fatigue "$@"
     ;;
   track-ad|track)
-    echo "track-ad is not implemented in the official CLI adapter yet; use ./run.sh fatigue for account-level fatigue." >&2
+    echo "track-ad is not implemented in the official CLI adapter yet; use "$KIT/run.sh" fatigue for account-level fatigue." >&2
     exit 2
     ;;
   *)

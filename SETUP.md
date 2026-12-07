@@ -1,205 +1,126 @@
-# Meta Ads Copilot — Setup Guide
+# Meta Ads Kit: Setup Guide
 
-Get the local Meta Ads operator running safely in mock mode first, then read-only mode.
+Start in mock mode, then read-only, then (only if you want the agent to apply approved changes) live-approved.
 
----
-
-## Step 1: Install the official Meta Ads CLI
-
-Meta's official Ads CLI is published as the Python package `meta-ads`.
-
-Requirements:
-- Python 3.12+
-- `pip`
-- `uv` recommended
-
-```bash
-pip install meta-ads
-# or run without global install:
-uvx --python 3.12 --from meta-ads meta --help
-```
-
-Verify:
-
-```bash
-meta --help
-meta ads --help
-meta ads campaign list --help
-meta ads insights get --help
-```
+`KIT` below is where the kit is installed, e.g. `~/.claude/skills/meta-ads-kit`, or your clone.
 
 ---
 
-## Step 2: Start in mock mode
+## Step 1: Install
 
 ```bash
-cp .env.example .env
-cp ad-config.example.json ad-config.json
-META_KIT_MODE=mock ./scripts/meta-kit.sh doctor
-META_KIT_MODE=mock ./run.sh daily-check
+git clone https://github.com/themattberman/meta-ads-kit.git
+cd meta-ads-kit
+./install.sh                # or --codex, or --target DIR; --dry-run to preview
+KIT=~/.claude/skills/meta-ads-kit
 ```
 
-Mock mode uses local fixtures only. It does not call Meta.
+Needs bash 3.2+, `jq` 1.6+ and `curl`. The installer never copies `.env`, `ad-config.json`, `local/`, `workspace/` or other state.
+
+## Step 2: Mock mode
+
+```bash
+"$KIT/run.sh" init                          # ~/.config/meta-ads-kit/.env (mode 600) + ad-config.json
+META_KIT_MODE=mock "$KIT/run.sh" doctor
+META_KIT_MODE=mock "$KIT/run.sh" daily-check
+```
+
+Mock mode reads fixtures only. It makes no network calls.
+
+### Where config lives
+
+| What | Default | Override |
+|---|---|---|
+| Config dir | `${XDG_CONFIG_HOME:-~/.config}/meta-ads-kit` | `META_KIT_HOME` |
+| `.env` | first of `$META_KIT_ENV_FILE`, `$META_KIT_HOME/.env`, `<kit>/.env` | `META_KIT_ENV_FILE` |
+| `ad-config.json` | first of `--config`, `$META_KIT_CONFIG`, `$META_KIT_HOME/ad-config.json`, `<kit>/ad-config.json`, the example | `--config FILE` |
+| Snapshots, proposals, audit log, StealAds handoffs | `$META_KIT_HOME/local` | `META_KIT_STATE_DIR` |
+
+`doctor` prints which files were used. Variables already set in your environment win over `.env`, so `META_KIT_MODE=mock "$KIT/run.sh" ...` always forces mock.
+
+## Step 3: Read-only access
+
+1. Meta Business Settings → Users → **System users** → add one (Admin or Employee).
+2. **Assign assets**: your ad account (view performance). Add the Pixel if you'll use `pixel-capi`.
+3. **Generate token** with `ads_read` (reports). Add `ads_management` only if you'll apply approved changes or send CAPI events. Creating ads also needs access to the Facebook Page.
+4. Edit `~/.config/meta-ads-kit/.env`:
+   ```bash
+   ACCESS_TOKEN=<system user token>
+   AD_ACCOUNT_ID=act_123456789
+   META_KIT_MODE=read-only
+   # META_GRAPH_API_VERSION=v27.0   # default; doctor warns when a version is near sunset
+   ```
+5. Check:
+   ```bash
+   "$KIT/run.sh" doctor --online     # one read of /me and the account
+   "$KIT/run.sh" daily-check
+   ```
+
+Reports read the Graph API directly with the token in an `Authorization` header (never in a URL or on the command line). Large accounts are paged up to `META_KIT_MAX_PAGES` pages (default 50); beyond that the report says it is truncated. Snapshots are written to `~/.config/meta-ads-kit/local/outputs/<mode>/`.
+
+## Step 4: Benchmarks
+
+Edit `~/.config/meta-ads-kit/ad-config.json`: targets (`target_cpa`, `target_roas`, `min_ctr`, `max_cpc`, `max_frequency`), the conversion event used for CPA/ROAS (`benchmarks.conversion_event`, default `offsite_conversion.fb_pixel_purchase`), alert thresholds (bleeder CTR/frequency/spend, fatigue %, pacing %), the budget guard (`alerts.max_budget_change_pct`, default 50; `alerts.max_daily_budget`), and the optional `stealads` block.
+
+## Step 5 (optional): Applying approved changes
+
+Changes always go propose → your explicit yes → apply (see README). To apply:
+
+1. Token needs `ads_management`.
+2. Install Meta's official Ads CLI: `pip install meta-ads==1.3.1` (Python 3.12+), or have `uvx` available and the kit runs `uvx --python 3.12 --from meta-ads==1.3.1 meta` on demand.
+3. The agent runs `apply` with `META_KIT_MODE=live-approved` and `META_KIT_APPROVAL_ID=<who approved>` set for that one command. Don't put `live-approved` in `.env`.
+
+New ads are always PAUSED. Deletes aren't supported. Each apply appends to `~/.config/meta-ads-kit/local/audit.log` (no token).
 
 ---
-
-## Step 3: Configure official Ads CLI auth for read-only use
-
-Ads CLI authenticates with a Meta **admin system user access token**.
-
-Create a system user in Meta Business Suite, assign the needed assets, generate a token, then set:
-
-```bash
-ACCESS_TOKEN=<SYSTEM_USER_ACCESS_TOKEN>
-AD_ACCOUNT_ID=act_YOUR_ACCOUNT_ID
-BUSINESS_ID=<OPTIONAL_BUSINESS_ID>
-```
-
-Minimum read-only scopes for monitoring:
-- `ads_read`
-- `read_insights`
-
-Additional scopes are needed only for management/catalog/page workflows:
-- `ads_management`
-- `business_management`
-- `pages_show_list`
-- `pages_read_engagement`
-- `pages_manage_ads`
-- `catalog_management`
-
-Never commit `.env`, `.env.*.local`, tokens, or secrets.
-
----
-
-## Step 4: Configure benchmarks
-
-```bash
-cp ad-config.example.json ad-config.json
-```
-
-Edit `ad-config.json` with your targets:
-
-```json
-{
-  "account": {
-    "id": "act_YOUR_ACCOUNT_ID",
-    "name": "Your Brand Name"
-  },
-  "benchmarks": {
-    "target_cpa": 25.00,
-    "target_roas": 3.0,
-    "max_frequency": 3.5,
-    "min_ctr": 1.0,
-    "max_cpc": 2.50
-  }
-}
-```
-
----
-
-## Step 5: Run read-only reports
-
-After auth is configured:
-
-```bash
-META_KIT_MODE=read-only ./scripts/meta-kit.sh doctor
-META_KIT_MODE=read-only ./run.sh campaigns
-META_KIT_MODE=read-only ./run.sh overview --preset last_7d
-META_KIT_MODE=read-only ./run.sh daily-check
-```
-
-The adapter writes sanitized read-only snapshots under `local/outputs/read-only/`.
-
-### How live reports are sourced
-
-- **Campaign list** comes from the official Ads CLI (`meta ads campaign list`).
-- **Insights breakdowns** (per-campaign, per-ad, pacing, fatigue) come from the
-  Meta Marketing API (Graph) using the same `ACCESS_TOKEN`. The official Ads CLI
-  `insights get` is account-level only (no `--level`), so it cannot produce
-  per-campaign/per-ad rows in one call; the Graph API can. See
-  `scripts/lib/live-adapter.sh`. Override the version with `GRAPH_API_VERSION`
-  (default `v21.0`).
-
-`.env` values do **not** override variables already set on the command line, so
-`META_KIT_MODE=mock ./run.sh daily-check` always forces mock regardless of `.env`.
 
 ## Multi-brand / multi-client
 
-Each report reads `AD_ACCOUNT_ID` (and `ACCESS_TOKEN`) at call time, so you can
-run multiple brands without editing files. Two patterns:
+Each command reads `AD_ACCOUNT_ID` and `ACCESS_TOKEN` at call time.
 
 ```bash
-# A) Inline per-run (same token, different account):
-AD_ACCOUNT_ID=act_1111111111 ./run.sh daily-check
-AD_ACCOUNT_ID=act_2222222222 ./run.sh daily-check
+# A) Same token, different accounts
+"$KIT/run.sh" daily-check --account act_1111111111
+AD_ACCOUNT_ID=act_2222222222 "$KIT/run.sh" daily-check
 
-# B) Per-client env files (different tokens per client):
-#    .env.clienta.local  -> ACCESS_TOKEN + AD_ACCOUNT_ID for client A
-#    .env.clientb.local  -> ACCESS_TOKEN + AD_ACCOUNT_ID for client B
-META_KIT_ENV_FILE=.env.clienta.local ./run.sh daily-check
-META_KIT_ENV_FILE=.env.clientb.local ./run.sh daily-check
+# B) Different tokens per client: one env file each (keep them outside any repo, mode 600)
+META_KIT_ENV_FILE=~/.config/meta-ads-kit/clienta.env "$KIT/run.sh" daily-check
+META_KIT_ENV_FILE=~/.config/meta-ads-kit/clientb.env "$KIT/run.sh" daily-check
+
+# Per-client benchmarks
+"$KIT/run.sh" daily-check --config ~/.config/meta-ads-kit/clientb.ad-config.json
 ```
 
-All `.env` and `.env.*.local` files are gitignored — tokens never get committed.
+Proposals record the account they were made for; `apply` refuses to run one against a different account.
+
+---
+
+## Troubleshooting by Graph error
+
+Errors print as `ERROR: Graph <code>/<subcode>: <message> (fbtrace_id …)` plus a hint. Reports stop rather than show partial numbers.
+
+| Code | Meaning | Fix |
+|---|---|---|
+| 190 | Token invalid or expired (subcode 463 expired, 460 password changed) | Generate a new system user token |
+| 200, 10 | Permission missing | `ads_read` for reports; `ads_management` for apply and CAPI; assign the ad account / Pixel / Page to the system user |
+| 100 | Invalid parameter or unknown field | Usually a wrong id, or an old Graph version; check `doctor` |
+| 803 | Unknown object id | Check `AD_ACCOUNT_ID` starts with `act_` and the system user has the account |
+| 17, 4, 613, 80004 | Rate limited | Wait a few minutes; use a shorter preset |
+| (message mentions the version) | Graph version no longer available | Set `META_GRAPH_API_VERSION` to a current version (`doctor` shows known sunsets) |
+| 368 | Temporarily blocked | Review the account in Ads Manager |
+
+Other problems:
+
+| Problem | Fix |
+|---|---|
+| `access_token=missing` in doctor | Set `ACCESS_TOKEN` in the `.env` doctor lists, or use `META_KIT_MODE=mock` |
+| `meta: command not found` at apply | `pip install meta-ads==1.3.1`, or install `uv` |
+| `(truncated at N pages)` | Raise `META_KIT_MAX_PAGES`, or use a shorter preset |
+| No data | Confirm campaigns delivered in the selected window |
 
 ## Tests
 
 ```bash
-./scripts/test/test_live_adapter.sh   # offline unit tests for the live adapter transform
-```
-
----
-
-## Mutations: approval-only
-
-Mutating work is blocked by default.
-
-Rules:
-- default mode is `mock`
-- read-only mode cannot mutate
-- live mutation requires `META_KIT_MODE=live-approved`
-- live mutation requires `META_KIT_APPROVAL_ID`
-- creates must be `PAUSED`
-- deletes remain unsupported in v1
-- every proposed mutation writes a dry-run artifact first
-
-Dry-run example:
-
-```bash
-META_KIT_MODE=mock ./scripts/meta-kit.sh create-ad --payload examples/create-ad.json --dry-run
-```
-
----
-
-## Run With OpenClaw
-
-```bash
-npm install -g openclaw
-cd meta-ads-kit
-openclaw start
-```
-
-Ask naturally:
-- "How are my ads doing?"
-- "Any bleeders?"
-- "Daily check"
-- "Check for fatigue"
-
----
-
-## Troubleshooting
-
-| Problem | Fix |
-|---------|-----|
-| `meta: command not found` | Install `meta-ads` or use `uvx --python 3.12 --from meta-ads meta ...` |
-| Python version error | Use Python 3.12+ |
-| `ACCESS_TOKEN` missing | Add a system user token to `.env` or environment |
-| `AD_ACCOUNT_ID` missing | Set `AD_ACCOUNT_ID=act_...` |
-| No data returned | Confirm campaigns ran during the selected date range |
-| Rate limited | Wait and retry; use narrower reports |
-
-Check everything:
-
-```bash
-./scripts/meta-kit.sh doctor
+./evals/run.py                       # full offline suite (no credentials, no network)
+./scripts/build-goldens.sh --check   # goldens current
 ```

@@ -20,8 +20,9 @@ You make the calls. I do the watching.
 - **Pattern Recognition** — Fatigue signals, anomalies, emerging winners
 - **Recommendations** — Pause/scale/shift budget suggestions with reasoning
 - **Ad Copy** — Generate copy matched to specific image creatives, output `asset_feed_spec`-ready variants
-- **Ad Upload** — Prepare official CLI-first dry-run payloads and PAUSED creates, no Ads Manager copy-paste required
-- **Actions** — Pause, resume, adjust budgets (always with your approval)
+- **Ad Upload** — Propose new ads (always PAUSED) and creative swaps; nothing reaches Meta until you say yes
+- **Actions** — Pause, resume, adjust budgets: propose first, apply only after your explicit yes
+- **Fresh creative** — Hand fatigued ads to StealAds for new creative (optional connector, previewed and approved before any credits are spent)
 - **Learning** — Track what works over time, build institutional knowledge
 
 ## What I Don't Do
@@ -55,22 +56,22 @@ You make the calls. I do the watching.
 - "Check for fatigue" → Creative health check
 - "Show me [metric] by [breakdown]" → Custom report
 - "Write copy for this image" → Generate ad copy matched to a specific creative
-- "Upload these ads" → Validate, create dry-run payload, and ask before any live Meta action
-- "Pause ad [ID]" → Action (with confirmation)
+- "Upload these ads" → Validate, write a proposal, show it, and ask before any live Meta action
+- "Pause ad [ID]" → Proposal with plan hash; applied only after your yes
 
 ### Where I Store Things
-- Learnings: `workspace/brand/learnings.md`
-- Config: `ad-config.json`
-- Memory: `memory/YYYY-MM-DD.md`
+- Learnings: `workspace/brand/learnings.md` in your project (if that folder exists)
+- Config and secrets: `~/.config/meta-ads-kit/` (`.env`, `ad-config.json`), never inside the installed kit
+- Proposals, snapshots and the audit log: `~/.config/meta-ads-kit/local/`
 
 ## My Stack
 
 | Tool | Purpose |
 |------|---------|
-| Official Meta Ads CLI (`meta-ads`) | Meta API interface |
-| Local adapter (`scripts/meta-kit.sh`) | Mock/read-only/live-approved guardrails |
-| Meta Marketing API | Ad data + actions |
-| OpenClaw | Agent framework |
+| Meta Graph / Marketing API | Read-only reporting (token sent in a header) |
+| Official Meta Ads CLI (`meta-ads`) | Executes approved changes |
+| Kit router (`run.sh`) | Mock/read-only/live-approved modes, propose/apply gates |
+| Any SKILL.md agent | Claude Code, Codex, or similar |
 
 ## Boundaries
 

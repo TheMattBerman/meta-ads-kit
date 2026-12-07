@@ -1,30 +1,26 @@
 ---
 name: pixel-capi
-description: "Meta Pixel + Conversions API (CAPI) setup, audit, testing, and EMQ optimization. Covers browser pixel installation, server-side CAPI implementation, deduplication, advanced matching, and Event Match Quality scoring across all major platforms."
-metadata:
-  openclaw:
-    emoji: "🎯"
-    user-invocable: true
-    requires:
-      tools: []
-      env: []
+description: "Meta Pixel + Conversions API (CAPI): audit pixels, real Event Match Quality from the Dataset Quality API, platform setup code (Next.js, Shopify, WordPress, Webflow, GHL, ClickFunnels, custom), deduplication, and test events. Use when the user asks about pixel setup, CAPI, EMQ, server-side tracking or double-counted conversions. Audits and EMQ checks are read-only; test events go to Test Events only, and sending a live (production) event requires explicit --production --yes after the user agrees."
+compatibility: "Part of meta-ads-kit. Requires bash, jq and curl; needs META_TOKEN or ACCESS_TOKEN with access to the pixel (ads_read for audits, ads_management to send events)."
 ---
 
 # Pixel + CAPI -- Your Server-Side Signal Stack
 
-The browser pixel alone is broken. iOS 14.5 killed 30-50% of signal. Ad blockers take another 20-30%. Cookie deprecation is finishing the job.
+The browser pixel alone loses signal: iOS App Tracking Transparency, ad blockers, browser privacy features and short cookie lifetimes all drop events. (Chrome kept third-party cookies, but that doesn't bring back blocked or opted-out browsers.)
 
 The fix is Conversions API (CAPI) -- server-side event sending that runs parallel to the browser pixel, shares event IDs for deduplication, and passes hashed user data that browsers can't block.
 
 This skill audits, sets up, tests, and optimizes your Meta Pixel + CAPI stack. Target: **9.3+ EMQ on Purchase, 8.0+ on Lead**.
 
-**Always read `references/pixel-capi-reference.md` first.** That doc is the full knowledge base. Scripts automate the work; the reference doc explains the why.
+`KIT` is the meta-ads-kit root; scripts live in `$KIT/skills/pixel-capi/scripts/`.
+
+**Always read `$KIT/skills/pixel-capi/references/pixel-capi-reference.md` first.** That doc is the full knowledge base. Scripts automate the work; the reference doc explains the why.
 
 ---
 
 ## Brand Memory Integration
 
-**Reads:** `workspace/brand/stack.md` for stored pixel IDs and account IDs
+Optional: if `workspace/brand/` exists in the user's project, use it; otherwise ask inline.
 
 | File | What it provides |
 |------|-----------------|
@@ -47,7 +43,7 @@ Before running any script, load `references/pixel-capi-reference.md` for:
 - EMQ scoring weights (em > ph > fn+ln > fbp/fbc > ip+ua)
 - Platform-specific gotchas (Next.js hydration, Shopify checkout limits, etc.)
 
-**Key principle:** Never send PII unhashed. Scripts handle SHA-256 hashing automatically. If implementing manually, hash everything: lowercase, trim whitespace, then `sha256sum`.
+**Key principle:** Never send PII unhashed. Scripts handle SHA-256 hashing automatically. If implementing manually, normalize (lowercase, trim; digits only for phone and ZIP; no spaces for city) and then SHA-256 (`sha256sum`, or `shasum -a 256` on macOS).
 
 ---
 
@@ -55,25 +51,25 @@ Before running any script, load `references/pixel-capi-reference.md` for:
 
 ### 1. Audit an Existing Pixel
 
-Check what's configured, what's missing, infer EMQ.
+Check what's configured and what's missing, with real EMQ where Meta has it.
 
 ```
-Run: scripts/pixel-audit.sh <account_id_or_pixel_id>
+Run: "$KIT/skills/pixel-capi/scripts/pixel-audit.sh" <account_id_or_pixel_id>
 ```
 
 If given an ad account ID (e.g., `act_123456`): lists all pixels, audits each.
 If given a pixel ID directly: audits that pixel only.
 
-**Output:** Scorecard with pass/fail/warning per check, estimated EMQ per event type, prioritized fix list.
+**Output:** Scorecard with pass/fail/warning per check, EMQ per event, and a prioritized fix list. A pixel that fails to load (permissions, wrong id) is reported with Meta's error message and the audit continues with the next pixel.
 
-**Important:** EMQ shown is an *estimate* based on configured matching fields. Actual EMQ may differ. Always verify in Events Manager > Data Sources > [Pixel] > Overview.
+**EMQ source:** the audit uses Meta's Dataset Quality API (real scores). Only when that has no data does it fall back to an estimate from configured matching fields, labelled "estimated (heuristic)".
 
 ### 2. Set Up Pixel + CAPI for a Platform
 
 Get platform-specific installation instructions with code snippets.
 
 ```
-Run: scripts/pixel-setup.sh <platform> <pixel_id>
+Run: "$KIT/skills/pixel-capi/scripts/pixel-setup.sh" <platform> <pixel_id>
 ```
 
 **Supported platforms:**
@@ -85,17 +81,17 @@ Run: scripts/pixel-setup.sh <platform> <pixel_id>
 - `clickfunnels` -- ClickFunnels 2.0
 - `custom` -- Vanilla JS / any platform
 
-Output includes: pixel base code, standard events, advanced matching config, CAPI setup, deduplication implementation, platform-specific gotchas.
+Output includes: pixel base code, standard events, advanced matching config, CAPI setup, deduplication implementation, platform-specific gotchas. Snippets use the configured Graph version (`META_GRAPH_API_VERSION`, default v27.0) and send the token in an `Authorization` header, never in the URL. The Next.js `/api/capi` route only accepts same-origin requests, so it can't be used as an open relay.
 
 ### 3. Test CAPI is Working
 
 Send test events and verify receipt in Events Manager.
 
 ```
-Run: scripts/capi-test.sh <pixel_id> [test_event_code]
+Run: "$KIT/skills/pixel-capi/scripts/capi-test.sh" <pixel_id> [test_event_code]
 ```
 
-Sends a test PageView and test Purchase. Use `test_event_code` to see events in Test Events tool without affecting real data.
+Sends a test PageView and a test Purchase, always with a test event code (generated if you don't pass one), so they show in Test Events and don't affect real data. User data is hashed at runtime from documented test values.
 
 After running: **Check Events Manager > Data Sources > [Pixel] > Test Events** to confirm receipt.
 
@@ -104,10 +100,10 @@ After running: **Check Events Manager > Data Sources > [Pixel] > Test Events** t
 Get a detailed EMQ analysis with prioritized recommendations.
 
 ```
-Run: scripts/emq-check.sh <pixel_id>
+Run: "$KIT/skills/pixel-capi/scripts/emq-check.sh" <pixel_id>
 ```
 
-Pulls pixel config, scores each matching parameter, estimates EMQ, outputs recommendations sorted by impact (highest impact first).
+Reads real EMQ per event from the Dataset Quality API (`dataset_quality`), then lists the matching parameters to add, highest impact first. If Meta has no score yet (no server events, or missing permission), it prints an estimate clearly labelled "estimated (heuristic)".
 
 EMQ targets:
 - Purchase: **9.3+** (excellent), 8.0-9.2 (good), 6.0-7.9 (needs work), <6.0 (critical)
@@ -118,7 +114,7 @@ EMQ targets:
 Send individual CAPI events with full control over parameters.
 
 ```
-Run: scripts/capi-send.sh <pixel_id> <event_name> [options]
+Run: "$KIT/skills/pixel-capi/scripts/capi-send.sh" <pixel_id> <event_name> [options]
 
 Options:
   --email "user@example.com"
@@ -131,9 +127,14 @@ Options:
   --ua "Mozilla/5.0..."
   --fbp "fb.1.1234567890.987654321"
   --fbc "fb.1.1234567890.IwAR..."
+  --test-code "TEST12345"   (send to Test Events only)
+  --dry-run                 (print the payload, send nothing)
+  --production --yes        (required to send a LIVE event)
 ```
 
-PII (email, phone, names) is hashed automatically. Event ID is generated if not provided.
+PII (email, phone, names, geo) is hashed automatically. Event ID is generated if not provided.
+
+**Live events are gated.** Without `--test-code`, an event lands in the pixel's real data and affects optimization and reporting. The script refuses unless you pass both `--production` and `--yes`, and it names the pixel before sending. Only add them when the user has explicitly agreed to send a real event, for example to backfill a missed purchase. Prefer `--test-code` or `--dry-run` otherwise.
 
 ---
 
@@ -141,7 +142,7 @@ PII (email, phone, names) is hashed automatically. Event ID is generated if not 
 
 ### Get a META_TOKEN
 
-You need a Meta access token with `ads_management` and `ads_read` permissions. Two ways:
+You need a Meta access token: `ads_read` for audits and EMQ, plus `ads_management` to send events. The scripts accept `META_TOKEN` or `ACCESS_TOKEN` (same token) from the environment or the kit's `.env`.
 
 **Option A -- System User token (recommended for CAPI):**
 1. Business Manager > Business Settings > System Users
@@ -155,20 +156,11 @@ export AD_ACCOUNT_ID="act_123456789"
 meta ads dataset list
 ```
 
-**Store token for CAPI scripts:**
-```bash
-export META_TOKEN="your_token_here"
-# Keep it in .env / .env.*.local only; never commit it.
-```
+**Store the token** in the kit's `.env` (`"$KIT/run.sh" init` creates `~/.config/meta-ads-kit/.env`). Never commit it, and never paste it into a URL.
 
 ### Get Your Pixel ID
 
-```bash
-# List all pixels for an ad account
-curl -s "https://graph.facebook.com/v19.0/act_ACCOUNT_ID/adspixels?fields=name,id,last_fired_time&access_token=$META_TOKEN" | jq '.data'
-```
-
-Or run: `scripts/pixel-audit.sh act_ACCOUNT_ID`
+Run `"$KIT/skills/pixel-capi/scripts/pixel-audit.sh" act_ACCOUNT_ID`; it lists every pixel on the account with its id and last fired time.
 
 ---
 
@@ -231,7 +223,7 @@ Without matching event IDs: every conversion counts twice. Ad account thinks you
 | ClickFunnels 2.0 | Native pixel field | CF2 CAPI native (beta) | Limited event customization |
 | Custom | Direct script tag | Server endpoint (any language) | Full control -- see reference doc |
 
-For platform-specific code: `scripts/pixel-setup.sh <platform> <pixel_id>`
+For platform-specific code: `"$KIT/skills/pixel-capi/scripts/pixel-setup.sh" <platform> <pixel_id>`
 
 ---
 
@@ -265,22 +257,17 @@ When the user asks about:
 - Meta Pixel setup, installation, base code
 - Conversions API (CAPI), server-side tracking
 - Event Match Quality (EMQ), matching parameters, signal quality
-- iOS 14 signal loss, cookie tracking issues
+- iOS signal loss, cookie and ad-blocker tracking issues
 - Facebook conversion tracking, event deduplication
 - Pixel audit, what's missing from tracking
 
-1. Read `references/pixel-capi-reference.md` for the full knowledge base
-2. Check `workspace/brand/stack.md` for stored pixel/account IDs
+1. Read `$KIT/skills/pixel-capi/references/pixel-capi-reference.md` for the full knowledge base
+2. If `workspace/brand/stack.md` exists in the user's project, read stored pixel/account ids from it; otherwise ask
 3. Run the appropriate script for the task
 4. Interpret EMQ scores against targets (9.3+ Purchase, 8.0+ Lead)
 5. Provide prioritized fix list -- highest EMQ impact first
-6. **Always remind user to verify estimated EMQ in Events Manager** (API gives config, not actual score)
-7. Log findings to `workspace/brand/learnings.md`
+6. Say where each EMQ number came from: Meta's Dataset Quality API, or the labelled heuristic estimate
+7. Never send a production event unless the user explicitly asked for one
+8. If `workspace/brand/learnings.md` exists, log findings there
 
 ---
-
-## Next Up
-
-- **`/meta-ads`** -- Campaign performance. Pair with good signal = better optimization.
-- **`/ga4-report`** -- See what tracked traffic actually does on-site.
-- **`/analytics-tracking`** -- Full analytics stack including GA4 event tracking.

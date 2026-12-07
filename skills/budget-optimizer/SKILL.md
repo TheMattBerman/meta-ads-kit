@@ -1,78 +1,41 @@
 ---
 name: budget-optimizer
-description: "Analyze spend efficiency across campaigns and adsets. Recommends budget shifts from underperformers to winners."
-metadata:
-  openclaw:
-    emoji: "💰"
-    user-invocable: true
-    requires:
-      tools: ["bash"]
-      env: []
+description: "Rank Meta campaigns by efficiency (ROAS, CPA, or CTR/CPC), check spend pacing, and recommend budget shifts from weak to strong campaigns. Use when the user asks where their ad money works best, whether they are over- or underspending, or how to shift budget. Recommendations only; any budget change is a proposal the user must explicitly approve before apply, and changes over ±50% (configurable) need explicit confirmation."
+compatibility: "Part of meta-ads-kit. Requires bash, jq and curl; live reads need ACCESS_TOKEN and AD_ACCOUNT_ID."
 ---
 
-# Budget Optimizer — Put Money Where It Works
+# Budget Optimizer
 
-Most ad accounts have the same problem: budget spread evenly across campaigns when performance isn't even close to even. This skill finds where your money works hardest and recommends shifts.
-
----
-
-## Reports
-
-### Efficiency Analysis
-Rank campaigns/adsets by cost efficiency (CPA, ROAS, or CPC depending on objectives).
-
-```
-Tell me: "Where's my money working best?"
-Or: "Analyze spend efficiency"
-```
-
-### Budget Shift Recommendations
-Compare performance across campaigns, recommend moving budget from losers to winners.
-
-```
-Tell me: "How should I shift my budget?"
-Or: "Optimize my ad spend"
-```
-
-### Spend Pacing
-Check if campaigns are on pace for their daily/lifetime budgets.
-
-```
-Tell me: "Am I overspending or underspending?"
-Or: "Check spend pacing"
-```
-
----
-
-## Scripts
+`KIT` is the meta-ads-kit root. Most accounts spread budget evenly when performance isn't even close to even. This skill finds where money works hardest.
 
 ```bash
-# Efficiency ranking
-./run.sh efficiency [--account act_123] [--preset last_7d]
-
-# Spend pacing check
-./run.sh pacing [--account act_123]
+"$KIT/run.sh" efficiency [--preset last_14d]   # campaigns ranked by efficiency
+"$KIT/run.sh" recommend  [--preset last_14d]   # increase / decrease candidates
+"$KIT/run.sh" pacing                           # today vs daily budgets
 ```
 
----
+## How ranking works
 
-## Invocation
+The basis is chosen per run, and the report says which one it used:
 
-1. Pull campaign and adset level insights
-2. Calculate efficiency metrics (CPA, ROAS, CPC relative to spend)
-3. Compare against benchmarks in `ad-config.json`
-4. Identify top and bottom performers
-5. Calculate recommended budget shifts (% based)
-6. Present recommendations with clear reasoning
-7. **Never adjust budget without explicit approval**
-8. Log decisions to `workspace/brand/learnings.md`
+1. **ROAS** if any campaign has purchase value for `benchmarks.conversion_event`.
+2. **CPA** (lower is better) if there are conversions but no value.
+3. **CTR/CPC** otherwise; tell the user this is a proxy, not a business result.
 
----
+`recommend` names the top campaign as the increase candidate and the bottom one as the decrease candidate. It never changes anything.
 
-## Safety
+Pacing compares today's spend to the sum of active daily budgets; outside ±`alerts.spend_pace_alert_pct` (default 15%) is flagged. Lifetime budgets are listed separately.
 
-Budget changes are **high-risk actions**. This skill:
-- Always shows current vs. recommended budget
-- Explains the reasoning (data-backed)
-- Waits for explicit "yes" before executing
-- Logs every budget change for audit trail
+## Making a budget change
+
+1. Show the current vs proposed daily budget and the reasoning (the efficiency numbers).
+2. Propose it:
+   ```bash
+   "$KIT/run.sh" propose set-daily-budget --campaign-id <id> --daily-budget 180
+   "$KIT/run.sh" propose set-daily-budget --adset-id <id> --daily-budget 60
+   ```
+   Amounts are in the account currency (major units, e.g. dollars). Budgets live on the campaign (CBO) or the ad set (ABO); pass the id of whichever holds the daily budget.
+3. If the change is beyond ±`alerts.max_budget_change_pct` (default 50%) the proposal is refused unless you add `--allow-large-change`. Only add it when the user asked for that size of change, and tell them it is a large change before they approve. A new budget above `alerts.max_daily_budget` (if set) needs the same explicit confirmation.
+4. Wait for the user's explicit yes, then apply as described in the root `SKILL.md`.
+
+Prefer gradual moves (20-30%) on campaigns still in learning. If `workspace/brand/learnings.md` exists, log approved changes and their outcome there.
